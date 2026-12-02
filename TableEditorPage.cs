@@ -205,6 +205,7 @@ internal static class TableEditorPage
                       <option value="multiple">Multiple Select (Multiple Answers)</option>
                     </select>
                   </label>
+                  <label><input id="question-shuffle" type="checkbox"> Shuffle choices</label>
                   <label>Complexity (1–10) <input id="question-complexity" type="number" min="1" max="10" step="1" required></label>
                   <label>Last choice letter <input id="last-choice-letter" maxlength="1"></label>
                   <label>Number of choices <select id="question-choice-count"></select></label>
@@ -1122,6 +1123,7 @@ internal static class TableEditorPage
             let multipleChoice = false;
             const choiceProperties = document.getElementById('choice-properties');
             const answerTypeField = document.getElementById('question-answer-type');
+            const shuffleField = document.getElementById('question-shuffle');
             const complexityField = document.getElementById('question-complexity');
             const lastChoiceLetter = document.getElementById('last-choice-letter');
             const choiceCount = document.getElementById('question-choice-count');
@@ -1204,6 +1206,7 @@ internal static class TableEditorPage
                 Correct: [...answerOptions.querySelectorAll('input[name="correct-answer"]')]
                   .flatMap((input, index) => input.checked ? [index] : []),
                 Multiple: multipleChoice,
+                Shuffle: shuffleField.checked,
                 Complexity: complexityField.valueAsNumber,
                 Objectives: assignedObjectives,
                 PreserveRich: [...answerOptions.children].map(row => row.dataset.rich === 'true')
@@ -1238,6 +1241,7 @@ internal static class TableEditorPage
               }
               multipleChoice = choices.multiple;
               answerTypeField.value = multipleChoice ? 'multiple' : 'single';
+              shuffleField.checked = choices.shuffle ?? true;
               complexityField.value = choices.complexity ?? 5;
               assignedObjectives = [...(choices.objectives ?? [])];
               document.getElementById('assign-objectives').open = false;

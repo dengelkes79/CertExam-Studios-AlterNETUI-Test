@@ -142,6 +142,7 @@ internal sealed class BetaExam
         return new
         {
             multiple = item["MultipleSelect"]?.GetValue<bool>() ?? false,
+            shuffle = item["Shuffle"]?.GetValue<bool>() ?? true,
             complexity = item["Complexity"]?.GetValue<int>() ?? 5,
             objectives = item["ObjectiveIds"],
             values = item["Choices"],
@@ -150,7 +151,7 @@ internal sealed class BetaExam
         };
     }
 
-    internal void UpdateChoices(string[] choices, int[] correct, bool multiple, int complexity, string[] objectives, bool[] preserveRich)
+    internal void UpdateChoices(string[] choices, int[] correct, bool multiple, bool shuffle, int complexity, string[] objectives, bool[] preserveRich)
     {
         if (Index < 0 || !IsChoiceQuestion(Index)) return;
         var item = questions[Index]!.AsObject();
@@ -168,6 +169,7 @@ internal sealed class BetaExam
         item["Correct"] = new JsonArray(correct.Distinct().Select(answer => (JsonNode?)JsonValue.Create(answer)).ToArray());
         item["ChoiceRich"] = rich;
         item["MultipleSelect"] = multiple;
+        item["Shuffle"] = shuffle;
         item["Complexity"] = complexity;
         item["ObjectiveIds"] = new JsonArray(objectives.Distinct().Select(id => (JsonNode?)JsonValue.Create(id)).ToArray());
         authored.Add(Index);

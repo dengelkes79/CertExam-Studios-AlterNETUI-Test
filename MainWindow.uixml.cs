@@ -164,7 +164,7 @@ public partial class MainWindow : Window
         var answers = page.GetElementbyId("exam-navigation")?.GetAttributeValue("data-exam-answers", "");
         if (!string.IsNullOrEmpty(answers) &&
             JsonSerializer.Deserialize<ChoiceDraft>(HtmlEntity.DeEntitize(answers)) is { Choices: { } choices, Correct: { } correct } draft)
-            current.UpdateChoices(choices, correct, draft.Multiple, draft.Complexity, draft.Objectives ?? [], draft.PreserveRich ?? []);
+            current.UpdateChoices(choices, correct, draft.Multiple, draft.Shuffle, draft.Complexity, draft.Objectives ?? [], draft.PreserveRich ?? []);
         var properties = page.GetElementbyId("exam-navigation")?.GetAttributeValue("data-exam-properties", "");
         if (!string.IsNullOrEmpty(properties) &&
             System.Text.Json.Nodes.JsonNode.Parse(HtmlEntity.DeEntitize(properties)) is System.Text.Json.Nodes.JsonObject values)
@@ -175,7 +175,7 @@ public partial class MainWindow : Window
             current.UpdateCatalog(entries);
     }
 
-    private sealed record ChoiceDraft(string[] Choices, int[] Correct, bool Multiple, int Complexity, string[] Objectives, bool[] PreserveRich);
+    private sealed record ChoiceDraft(string[] Choices, int[] Correct, bool Multiple, bool Shuffle, int Complexity, string[] Objectives, bool[] PreserveRich);
 
     private void SaveExamCopy()
     {
