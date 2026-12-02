@@ -189,6 +189,9 @@ internal static class TableEditorPage
             <details><summary>Question</summary><div class="menu-items">
               <button type="button" data-action="add-question" disabled>Add Question</button>
               <button type="button" data-exam-view="question-view" disabled>Current Question</button>
+              <button type="button" data-organize="copy" disabled>Copy Question</button>
+              <button type="button" data-organize="paste" disabled>Paste Question</button>
+              <button type="button" data-organize="delete-question" disabled>Delete Question…</button>
             </div></details>
           </nav>
           <div class="toolbar" aria-label="Exam actions">
@@ -205,6 +208,9 @@ internal static class TableEditorPage
                 <div class="explorer-actions">
                   <button type="button" id="add-practice-set" disabled>+ Practice Set</button>
                   <button type="button" data-action="add-question" disabled>+ Question</button>
+                  <button type="button" data-organize="up" title="Move question up" aria-label="Move question up" disabled>↑</button>
+                  <button type="button" data-organize="down" title="Move question down" aria-label="Move question down" disabled>↓</button>
+                  <button type="button" data-organize="delete-set" disabled>Delete Set…</button>
                 </div>
                 <div class="explorer-find">
                   <input id="explorer-search" type="search" placeholder="Find a question" aria-label="Find a question by name or number" disabled>
@@ -1350,6 +1356,31 @@ internal static class TableEditorPage
             let selectedQuestion = null;
             let practiceSetNames = new Map();
             let selectedPracticeSet = null;
+            let canPasteQuestion = false;
+            const organizeActions = [...document.querySelectorAll('[data-organize]')];
+            function refreshOrganizeActions() {
+              for (const button of organizeActions) {
+                const action = button.dataset.organize;
+                button.disabled = workspaceMode !== 'exam' ||
+                  (action === 'delete-set' ? !selectedPracticeSet || practiceSetNames.size <= 1 :
+                   action === 'paste' ? !canPasteQuestion || !selectedPracticeSet : !selectedQuestion);
+              }
+            }
+            for (const button of organizeActions) button.onclick = () => {
+              const action = button.dataset.organize;
+              if (action === 'delete-set') {
+                const title = practiceSetNames.get(selectedPracticeSet);
+                const count = catalogQuestions.filter(question => question.set === selectedPracticeSet && !question.caseStudy).length;
+                if (!window.confirm('Delete ' + title + ' and its ' + count + ' standard question(s) from this draft?')) return;
+              }
+              if (action === 'delete-question' && !window.confirm('Delete the current question from this draft?')) return;
+              sendExamAction('organize/' + action);
+            };
+            window.questionCopied = () => {
+              canPasteQuestion = true;
+              refreshOrganizeActions();
+              status.textContent = 'Question copied. Select a practice set to paste it.';
+            };
             const addPracticeSet = document.getElementById('add-practice-set');
             addPracticeSet.onclick = () => sendExamAction('add-practice-set');
 
@@ -1394,6 +1425,7 @@ internal static class TableEditorPage
               }
               const title = practiceSetNames.get(selectedPracticeSet);
               addQuestion.title = title ? 'Add question to ' + title : '';
+              refreshOrganizeActions();
             }
 
             function setupWorkspace(workspace, number) {
@@ -1689,7 +1721,7 @@ internal static class TableEditorPage
               if (event.key === 'Enter') document.getElementById('find-next').click();
             });
 
-            window.showExamQuestion = ({title, number, count, html, newExam, workspace, choices, caseStudy, answerType, addedSetId, addedSetTitle}) => {
+            window.showExamQuestion = ({title, number, count, html, newExam, workspace, choices, caseStudy, answerType, addedSetId, addedSetTitle, canPaste}) => {
               showWorkspace('exam', count, number);
               if (workspace) setupWorkspace(workspace, number);
               selectPracticeSet(addedSetId ?? catalogQuestions[number - 1]?.set ?? practiceSetNames.keys().next().value);
@@ -1698,6 +1730,8 @@ internal static class TableEditorPage
                   if (group.dataset.set === addedSetId) group.open = true;
               }
               selectedQuestion = number ? {number, caseStudy, answerType} : null;
+              canPasteQuestion = !!canPaste;
+              refreshOrganizeActions();
               showView(number ? 'question-view' : 'exam-properties');
               for (const item of tree.querySelectorAll('.tree-question')) {
                 if (Number(item.dataset.number) === number) {
@@ -1737,6 +1771,8 @@ internal static class TableEditorPage
               search.value = '';
               showWorkspace('html', 0, 0);
               selectedQuestion = null;
+              canPasteQuestion = false;
+              refreshOrganizeActions();
               showView('question-view');
               showAnswers(null);
               examChanged = false;

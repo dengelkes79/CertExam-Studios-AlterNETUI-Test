@@ -51,6 +51,9 @@ public partial class MainWindow : Window
             if (url == "https://certexam.invalid/add-practice-set") App.InvokeIdle(() => Run(AddPracticeSet));
             if (url == "https://certexam.invalid/add-question/single") App.InvokeIdle(() => Run(() => AddQuestion(false)));
             if (url == "https://certexam.invalid/add-question/multiple") App.InvokeIdle(() => Run(() => AddQuestion(true)));
+            const string organizePrefix = "https://certexam.invalid/organize/";
+            if (url.StartsWith(organizePrefix, StringComparison.Ordinal))
+                App.InvokeIdle(() => Run(() => OrganizeExam(url[organizePrefix.Length..])));
             const string questionPrefix = "https://certexam.invalid/exam-question/";
             if (url.StartsWith(questionPrefix, StringComparison.Ordinal) &&
                 int.TryParse(url.AsSpan(questionPrefix.Length), out int questionNumber))
@@ -100,6 +103,26 @@ public partial class MainWindow : Window
         ShowExamQuestion(current, current.Index, refreshWorkspace: true, addedPracticeSet: added);
     }
 
+    private void OrganizeExam(string action)
+    {
+        if (exam is not { } current) return;
+        string? setId = CaptureExamQuestion(current);
+        int index = current.Index;
+        switch (action)
+        {
+            case "copy":
+                if (current.CopyQuestion()) browser.RunScriptAsync("window.questionCopied();", null);
+                return;
+            case "paste": index = current.PasteQuestion(setId); break;
+            case "delete-question": index = current.DeleteQuestion(); break;
+            case "delete-set": index = current.DeletePracticeSet(setId); break;
+            case "up": index = current.MoveQuestion(-1); break;
+            case "down": index = current.MoveQuestion(1); break;
+            default: return;
+        }
+        ShowExamQuestion(current, index, refreshWorkspace: true);
+    }
+
     private void OpenExam()
     {
         var dialog = new OpenFileDialog { Filter = "CertExam Studio Exam (*.cesx)|*.cesx" };
@@ -141,6 +164,7 @@ public partial class MainWindow : Window
                 newExam,
                 workspace = newExam || refreshWorkspace ? current.Workspace() : null,
                 choices = current.Choices(),
+                canPaste = current.HasCopiedQuestion,
                 addedSetId = addedPracticeSet?.Id,
                 addedSetTitle = addedPracticeSet?.Title,
                 caseStudy = current.IsCaseStudy,

@@ -11,7 +11,7 @@ internal sealed class BetaExam
 {
     private readonly JsonObject document;
     private readonly JsonArray questions;
-    private readonly Dictionary<int, (string? Question, string? Explanation)> pending = new();
+    private readonly Dictionary<JsonObject, (string? Question, string? Explanation)> pending = new(ReferenceEqualityComparer.Instance);
 
     internal string? SourcePath { get; }
     internal string Title => document["Title"]?.GetValue<string>() ?? "Untitled Exam";
@@ -34,6 +34,7 @@ internal sealed class BetaExam
         {
             name = question?["Name"]?.GetValue<string>(),
             set = question?["PracticeSetId"]?.GetValue<string>(),
+            caseStudy = !string.IsNullOrEmpty(question?["CaseStudyId"]?.GetValue<string>()),
             objectives = question?["ObjectiveIds"]
         }).ToArray()
     };
@@ -77,7 +78,10 @@ internal sealed class BetaExam
         this.questions = questions;
     }
 
-    private readonly HashSet<int> authored = new();
+    private readonly HashSet<JsonObject> authored = new(ReferenceEqualityComparer.Instance);
+    private JsonObject? copiedQuestion;
+    private bool copiedQuestionNeedsValidation;
+    internal bool HasCopiedQuestion => copiedQuestion != null;
     private static readonly string[] SpecializedTypes = ["IsSelectPlace", "IsDropdown", "IsNetworkTopology",
         "IsCommandLine", "IsFreeText", "IsMatrix", "IsSequencing", "IsHotArea"];
 
@@ -128,8 +132,91 @@ internal sealed class BetaExam
             ["Stem"] = "", ["Explanation"] = "", ["Choices"] = new JsonArray("", "", "", ""),
             ["Correct"] = new JsonArray(), ["MultipleSelect"] = multiple, ["Shuffle"] = true, ["Exhibits"] = new JsonArray()
         });
-        authored.Add(Count - 1);
+        authored.Add(questions[^1]!.AsObject());
         return Count - 1;
+    }
+
+    internal bool CopyQuestion()
+    {
+        if (Index < 0) return false;
+        var source = questions[Index]!.AsObject();
+        var copy = (JsonObject)source.DeepClone();
+        if (pending.TryGetValue(source, out var content))
+        {
+            UpdateField(copy, "Stem", content.Question);
+            UpdateField(copy, "Explanation", content.Explanation);
+        }
+        copiedQuestion = copy;
+        copiedQuestionNeedsValidation = authored.Contains(source);
+        return true;
+    }
+
+    internal int PasteQuestion(string? setId)
+    {
+        if (copiedQuestion == null || setId == null || document["PracticeSets"] is not JsonArray sets ||
+            !sets.Any(set => set?["Id"]?.GetValue<string>() == setId)) return Index;
+        var copy = (JsonObject)copiedQuestion.DeepClone();
+        copy["PracticeSetId"] = setId;
+        copy["CaseStudyId"] = null;
+        int last = questions.Count - 1;
+        while (last >= 0 && questions[last]?["PracticeSetId"]?.GetValue<string>() != setId) last--;
+        int index = Index >= 0 && !IsCaseStudy && PracticeSetId == setId ? Index + 1 :
+            last >= 0 ? last + 1 : Count;
+        questions.Insert(index, copy);
+        if (copiedQuestionNeedsValidation) authored.Add(copy);
+        return index;
+    }
+
+    private void RemoveQuestion(int index)
+    {
+        var item = questions[index]!.AsObject();
+        pending.Remove(item);
+        authored.Remove(item);
+        questions.RemoveAt(index);
+    }
+
+    internal int DeleteQuestion()
+    {
+        if (Index < 0) return Index;
+        RemoveQuestion(Index);
+        return Math.Min(Index, Count - 1);
+    }
+
+    internal int DeletePracticeSet(string? id)
+    {
+        if (id == null || document["PracticeSets"] is not JsonArray sets || sets.Count <= 1) return Index;
+        var set = sets.FirstOrDefault(entry => entry?["Id"]?.GetValue<string>() == id);
+        if (set == null) return Index;
+        var selected = Index >= 0 ? questions[Index] : null;
+        for (int i = Count - 1; i >= 0; i--)
+        {
+            var question = questions[i]!.AsObject();
+            if (question["PracticeSetId"]?.GetValue<string>() != id) continue;
+            if (string.IsNullOrEmpty(question["CaseStudyId"]?.GetValue<string>()))
+                RemoveQuestion(i);
+            else
+                question["PracticeSetId"] = null;
+        }
+        sets.Remove(set);
+        return selected == null ? -1 : questions.IndexOf(selected);
+    }
+
+    internal int MoveQuestion(int direction)
+    {
+        if (Index < 0 || direction is not (-1 or 1)) return Index;
+        var item = questions[Index]!.AsObject();
+        string? study = item["CaseStudyId"]?.GetValue<string>();
+        for (int i = Index + direction; i >= 0 && i < Count; i += direction)
+        {
+            var neighbor = questions[i]!.AsObject();
+            if (!string.Equals(study ?? "", neighbor["CaseStudyId"]?.GetValue<string>() ?? "", StringComparison.Ordinal) ||
+                (string.IsNullOrEmpty(study) && neighbor["PracticeSetId"]?.GetValue<string>() != PracticeSetId))
+                continue;
+            questions.RemoveAt(Index);
+            questions.Insert(i, item);
+            return i;
+        }
+        return Index;
     }
 
     private bool IsChoiceQuestion(int index)
@@ -194,13 +281,14 @@ internal sealed class BetaExam
         item["Shuffle"] = shuffle;
         item["Complexity"] = complexity;
         item["ObjectiveIds"] = new JsonArray(objectives.Distinct().Select(id => (JsonNode?)JsonValue.Create(id)).ToArray());
-        authored.Add(Index);
+        authored.Add(item);
     }
 
     private void ValidateAuthoredQuestions(JsonArray outputQuestions)
     {
-        foreach (int index in authored.Order())
+        for (int index = 0; index < Count; index++)
         {
+            if (!authored.Contains(questions[index]!.AsObject())) continue;
             var item = outputQuestions[index]!.AsObject();
             var choices = item["Choices"]!.AsArray();
             var rich = item["ChoiceRich"] as JsonArray;
@@ -237,16 +325,17 @@ internal sealed class BetaExam
 
     internal (string Question, string Explanation) GetContent()
     {
-        pending.TryGetValue(Index, out var content);
         var question = questions[Index]!.AsObject();
+        pending.TryGetValue(question, out var content);
         return (content.Question ?? ReadRich(question, "Stem"), content.Explanation ?? ReadRich(question, "Explanation"));
     }
 
     internal void Remember(string? question, string? explanation)
     {
         if (question == null && explanation == null) return;
-        pending.TryGetValue(Index, out var previous);
-        pending[Index] = (question ?? previous.Question, explanation ?? previous.Explanation);
+        var item = questions[Index]!.AsObject();
+        pending.TryGetValue(item, out var previous);
+        pending[item] = (question ?? previous.Question, explanation ?? previous.Explanation);
     }
 
     private static string ReadRich(JsonObject question, string key)
@@ -275,8 +364,9 @@ internal sealed class BetaExam
                 }
                 var output = (JsonObject)document.DeepClone();
                 var outputQuestions = output["Questions"]!.AsArray();
-                foreach (var (index, content) in pending)
+                for (int index = 0; index < Count; index++)
                 {
+                    if (!pending.TryGetValue(questions[index]!.AsObject(), out var content)) continue;
                     var item = outputQuestions[index]!.AsObject();
                     UpdateField(item, "Stem", content.Question);
                     UpdateField(item, "Explanation", content.Explanation);
