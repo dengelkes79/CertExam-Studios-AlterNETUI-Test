@@ -117,6 +117,9 @@ internal static class TableEditorPage
 
             #exam-tree { max-height: 45vh; overflow: auto; padding: 8px 8px 10px }
             #exam-tree summary { cursor: pointer; padding: 5px; border-radius: 6px }
+            #exam-root:not([hidden]) { display: block; width: 100%; text-align: left; margin-bottom: 4px; font-weight: 700 }
+            #exam-root[aria-current="true"] { background: #e4d9fa; border-color: #b7afc6 }
+            #practice-set-tree { margin-left: 12px; padding-left: 7px; border-left: 1px solid #e2ddeb }
             #exam-tree summary[aria-current="true"] { background: #e4d9fa; font-weight: 700 }
             .tree-question { display: block; width: 100%; text-align: left; background: transparent; border: 0; margin-top: 2px }
             .tree-question[hidden] { display: none }
@@ -216,7 +219,10 @@ internal static class TableEditorPage
                   <input id="explorer-search" type="search" placeholder="Find a question" aria-label="Find a question by name or number" disabled>
                   <button id="find-next" type="button" disabled>Find next</button>
                 </div>
-                <div id="exam-tree"></div>
+                <div id="exam-tree">
+                  <button type="button" id="exam-root" hidden></button>
+                  <div id="practice-set-tree"></div>
+                </div>
               </section>
               <section id="explorer-details" class="workspace-card">
                 <h2 class="panel-heading">Properties</h2>
@@ -225,7 +231,8 @@ internal static class TableEditorPage
                   <dt>Exam name</dt><dd id="summary-exam-name"></dd>
                   <dt>Questions</dt><dd id="summary-question-count"></dd>
                   <dt>Exam objectives</dt><dd id="summary-objective-count"></dd>
-                  <dt>Exam template</dt><dd id="summary-exam-template"></dd>
+                  <dt><label for="summary-exam-template">Reporting Template</label></dt>
+                  <dd><select id="summary-exam-template"></select></dd>
                 </dl>
                 <dl id="question-summary" hidden>
                   <dt>Question</dt><dd id="summary-question-name"></dd>
@@ -1346,7 +1353,12 @@ internal static class TableEditorPage
               questionTypeDialog.close();
               sendExamAction('add-question/' + type);
             });
-            const tree = document.getElementById('exam-tree');
+            const tree = document.getElementById('practice-set-tree');
+            const examRoot = document.getElementById('exam-root');
+            examRoot.onclick = () => {
+              selectPracticeSet(null);
+              showView('exam-properties');
+            };
             const search = document.getElementById('explorer-search');
             const views = document.getElementById('exam-views');
             const propertyFields = [...document.querySelectorAll('[data-property]')];
@@ -1363,7 +1375,7 @@ internal static class TableEditorPage
                 const action = button.dataset.organize;
                 button.disabled = workspaceMode !== 'exam' ||
                   (action === 'delete-set' ? !selectedPracticeSet || practiceSetNames.size <= 1 :
-                   action === 'paste' ? !canPasteQuestion || !selectedPracticeSet : !selectedQuestion);
+                   action === 'paste' ? !canPasteQuestion || !selectedPracticeSet : !selectedQuestion || activeExamView !== 'question-view');
               }
             }
             for (const button of organizeActions) button.onclick = () => {
@@ -1403,6 +1415,9 @@ internal static class TableEditorPage
 
             function showView(id) {
               activeExamView = id;
+              if (id !== 'question-view') examRoot.setAttribute('aria-current', 'true');
+              else examRoot.removeAttribute('aria-current');
+              refreshOrganizeActions();
               refreshSelectionProperties();
               for (const button of views.querySelectorAll('[data-view]')) {
                 const active = button.dataset.view === id;
@@ -1626,11 +1641,19 @@ internal static class TableEditorPage
               }
             };
 
+            const mainTemplate = document.getElementById('exam-template');
+            const sideTemplate = document.getElementById('summary-exam-template');
+            sideTemplate.replaceChildren(...Array.from(mainTemplate.options, option => option.cloneNode(true)));
+            sideTemplate.addEventListener('change', () => {
+              mainTemplate.value = sideTemplate.value;
+              mainTemplate.dispatchEvent(new Event('input', {bubbles: true}));
+            });
+
             function refreshPropertySummary() {
               document.getElementById('summary-exam-name').textContent =
                 document.querySelector('[data-property="Name"]').value || 'Untitled Exam';
-              const template = document.getElementById('exam-template');
-              document.getElementById('summary-exam-template').textContent = template.selectedOptions[0]?.textContent || 'Automatic';
+              examRoot.textContent = document.getElementById('summary-exam-name').textContent;
+              sideTemplate.value = mainTemplate.value;
             }
 
             for (const field of propertyFields) field.addEventListener('input', () => {
@@ -1684,6 +1707,7 @@ internal static class TableEditorPage
 
             function showWorkspace(mode, count, number) {
               workspaceMode = mode;
+              examRoot.hidden = mode !== 'exam';
               document.getElementById('welcome').hidden = true;
               document.getElementById('save').disabled = mode !== 'html';
               saveExamCopy.disabled = addQuestion.disabled = addPracticeSet.disabled = mode !== 'exam';
