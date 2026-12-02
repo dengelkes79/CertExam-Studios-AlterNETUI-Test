@@ -107,18 +107,33 @@ public partial class MainWindow : Window
     {
         if (exam is not { } current) return;
         string? setId = CaptureExamQuestion(current);
-        int index = current.Index;
-        switch (action)
+        int originalIndex = current.Index;
+        var parts = action.Split('/');
+        if (parts.Length > 2) return;
+        if (parts.Length == 2)
         {
-            case "copy":
-                if (current.CopyQuestion()) browser.RunScriptAsync("window.questionCopied();", null);
-                return;
-            case "paste": index = current.PasteQuestion(setId); break;
-            case "delete-question": index = current.DeleteQuestion(); break;
-            case "delete-set": index = current.DeletePracticeSet(setId); break;
-            case "up": index = current.MoveQuestion(-1); break;
-            case "down": index = current.MoveQuestion(1); break;
-            default: return;
+            if (!int.TryParse(parts[1], out int number) || number < 1 || number > current.Count) return;
+            current.Index = number - 1;
+        }
+        int index = current.Index;
+        try
+        {
+            switch (parts[0])
+            {
+                case "copy":
+                    if (current.CopyQuestion()) browser.RunScriptAsync("window.questionCopied();", null);
+                    return;
+                case "paste": index = current.PasteQuestion(setId); break;
+                case "delete-question": index = current.DeleteQuestion(); break;
+                case "delete-set": index = current.DeletePracticeSet(setId); break;
+                case "up": index = current.MoveQuestion(-1); break;
+                case "down": index = current.MoveQuestion(1); break;
+                default: return;
+            }
+        }
+        finally
+        {
+            current.Index = originalIndex;
         }
         ShowExamQuestion(current, index, refreshWorkspace: true);
     }
