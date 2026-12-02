@@ -59,6 +59,9 @@ public partial class MainWindow : Window
             if (url == "https://certexam.invalid/save-exam-copy") App.InvokeIdle(() => Run(SaveExamCopy));
             if (url == "https://certexam.invalid/new-exam") App.InvokeIdle(() => Run(NewExam));
             if (url == "https://certexam.invalid/add-practice-set") App.InvokeIdle(() => Run(AddPracticeSet));
+            const string casePrefix = "https://certexam.invalid/case/";
+            if (url.StartsWith(casePrefix, StringComparison.Ordinal))
+                App.InvokeIdle(() => Run(() => EditCaseStudy(url[casePrefix.Length..])));
             if (url == "https://certexam.invalid/add-question/single") App.InvokeIdle(() => Run(() => AddQuestion(false)));
             if (url == "https://certexam.invalid/add-question/multiple") App.InvokeIdle(() => Run(() => AddQuestion(true)));
             const string organizePrefix = "https://certexam.invalid/organize/";
@@ -136,6 +139,57 @@ public partial class MainWindow : Window
         string? practiceSet = CaptureExamQuestion(current);
         int index = current.AddQuestion(multiple, practiceSet ?? current.PracticeSetId);
         ShowExamQuestion(current, index, refreshWorkspace: true);
+    }
+
+    private void EditCaseStudy(string action)
+    {
+        if (exam is not { } current) return;
+        string? setId = CaptureExamQuestion(current);
+        if (action == "create")
+        {
+            ShowExamQuestion(current, current.Index, refreshWorkspace: true, selectedCaseStudy: current.AddCaseStudy());
+            return;
+        }
+        var parts = action.Split('/');
+        if (parts.Length < 2) return;
+        string id = Uri.UnescapeDataString(parts[1]);
+        if (parts[0] == "link")
+        {
+            current.SetQuestionCaseStudy(id.Length == 0 ? null : id, setId);
+            ShowExamQuestion(current, current.Index, refreshWorkspace: true);
+            return;
+        }
+        if (current.FindCaseStudy(id) == null) return;
+        switch (parts[0])
+        {
+            case "select":
+                ShowExamQuestion(current, current.Index, refreshWorkspace: true, selectedCaseStudy: id);
+                break;
+            case "add-single":
+            case "add-multiple":
+                int index = current.AddQuestion(parts[0] == "add-multiple", null, id);
+                ShowExamQuestion(current, index, refreshWorkspace: true);
+                break;
+            case "remove-exhibit" when parts.Length == 3 && int.TryParse(parts[2], out int exhibit):
+                current.RemoveCaseExhibit(id, exhibit);
+                ShowExamQuestion(current, current.Index, refreshWorkspace: true, selectedCaseStudy: id);
+                break;
+            case "attach":
+                var dialog = new OpenFileDialog { Filter = "Exhibits (*.txt;*.log;*.csv;*.json;*.xml;*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.pdf)|*.txt;*.log;*.csv;*.json;*.xml;*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.pdf|All files (*.*)|*.*" };
+                dialog.ShowAsync(this, accepted => App.InvokeIdle(() =>
+                {
+                    using (dialog)
+                    {
+                        if (!accepted || exam != current || dialog.FileName is not { Length: > 0 } path) return;
+                        Run(() =>
+                        {
+                            current.AttachCaseExhibit(id, path);
+                            ShowExamQuestion(current, current.Index, refreshWorkspace: true, selectedCaseStudy: id);
+                        });
+                    }
+                }));
+                break;
+        }
     }
 
     private void AddPracticeSet()
@@ -234,7 +288,7 @@ public partial class MainWindow : Window
     }
 
     private void ShowExamQuestion(BetaExam current, int index, bool newExam = false, bool refreshWorkspace = false,
-        (string Id, string Title)? addedPracticeSet = null)
+        (string Id, string Title)? addedPracticeSet = null, string? selectedCaseStudy = null)
     {
         int previous = current.Index;
         current.Index = index;
@@ -253,6 +307,8 @@ public partial class MainWindow : Window
                 addedSetId = addedPracticeSet?.Id,
                 addedSetTitle = addedPracticeSet?.Title,
                 caseStudy = current.IsCaseStudy,
+                caseStudyId = current.CaseStudyId,
+                selectedCaseStudy,
                 answerType = current.CurrentAnswerType(),
                 html = BuildDocument(content.Question, content.Explanation)
             });
@@ -294,8 +350,14 @@ public partial class MainWindow : Window
         if (!string.IsNullOrEmpty(catalog) &&
             System.Text.Json.Nodes.JsonNode.Parse(HtmlEntity.DeEntitize(catalog)) is System.Text.Json.Nodes.JsonObject entries)
             current.UpdateCatalog(entries);
+        var caseDraft = page.GetElementbyId("exam-navigation")?.GetAttributeValue("data-case-draft", "");
+        if (!string.IsNullOrEmpty(caseDraft) &&
+            JsonSerializer.Deserialize<CaseDraft>(HtmlEntity.DeEntitize(caseDraft)) is { } draftCase)
+            current.UpdateCaseStudy(draftCase.Id, draftCase.Title, draftCase.Scenario);
         return page.GetElementbyId("exam-navigation")?.GetAttributeValue("data-practice-set", null);
     }
+
+    private sealed record CaseDraft(string Id, string Title, string Scenario);
 
     private sealed record ChoiceDraft(string[] Choices, int[] Correct, bool Multiple, bool Shuffle, int Complexity, string[] Objectives, bool[] PreserveRich);
 

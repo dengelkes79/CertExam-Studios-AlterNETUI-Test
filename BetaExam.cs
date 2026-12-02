@@ -16,6 +16,62 @@ internal sealed class BetaExam
     internal string? SourcePath { get; }
     internal string Title => document["Title"]?.GetValue<string>() ?? "Untitled Exam";
     internal int Count => questions.Count;
+    internal string? CaseStudyId => Index >= 0 ? questions[Index]?["CaseStudyId"]?.GetValue<string>() : null;
+
+    internal JsonObject? FindCaseStudy(string? id) => id == null ? null :
+        Entries("CaseStudies").FirstOrDefault(study => study["Id"]?.GetValue<string>() == id);
+
+    internal string AddCaseStudy()
+    {
+        if (document["CaseStudies"] is not JsonArray studies)
+            document["CaseStudies"] = studies = new JsonArray();
+        var names = studies.OfType<JsonObject>().Select(study => study["Title"]?.GetValue<string>()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        int number = studies.Count + 1;
+        while (names.Contains($"Case Study {number}")) number++;
+        string id = Guid.NewGuid().ToString("N");
+        studies.Add(new JsonObject { ["Id"] = id, ["Title"] = $"Case Study {number}", ["Scenario"] = "", ["Exhibits"] = new JsonArray() });
+        return id;
+    }
+
+    internal void UpdateCaseStudy(string id, string title, string scenario)
+    {
+        if (FindCaseStudy(id) is not { } study) return;
+        study["Title"] = title;
+        study["Scenario"] = scenario;
+    }
+
+    internal void SetQuestionCaseStudy(string? id, string? practiceSet)
+    {
+        if (Index < 0 || (id != null && FindCaseStudy(id) == null)) return;
+        var question = questions[Index]!.AsObject();
+        question["CaseStudyId"] = id;
+        question["PracticeSetId"] = id == null
+            ? practiceSet ?? PracticeSetId ?? Entries("PracticeSets").FirstOrDefault()?["Id"]?.GetValue<string>()
+            : null;
+    }
+
+    internal void AttachCaseExhibit(string id, string path)
+    {
+        if (FindCaseStudy(id) is not { } study) return;
+        const int maxBytes = 10 * 1024 * 1024;
+        using var stream = File.OpenRead(path);
+        if (stream.Length > maxBytes) throw new IOException("An exhibit cannot exceed 10 MB.");
+        var bytes = new byte[(int)stream.Length];
+        stream.ReadExactly(bytes);
+        if (study["Exhibits"] is not JsonArray exhibits) study["Exhibits"] = exhibits = new JsonArray();
+        exhibits.Add(new JsonObject
+        {
+            ["Name"] = Path.GetFileName(path),
+            ["MediaType"] = Path.GetExtension(path).ToLowerInvariant(),
+            ["Content"] = Convert.ToBase64String(bytes)
+        });
+    }
+
+    internal void RemoveCaseExhibit(string id, int index)
+    {
+        if (FindCaseStudy(id)?["Exhibits"] is JsonArray exhibits && index >= 0 && index < exhibits.Count)
+            exhibits.RemoveAt(index);
+    }
     internal bool IsCaseStudy => Index >= 0 && !string.IsNullOrEmpty(questions[Index]?["CaseStudyId"]?.GetValue<string>());
     internal int Index { get; set; }
     internal string? PracticeSetId => Index >= 0 ? questions[Index]?["PracticeSetId"]?.GetValue<string>() : null;
@@ -28,6 +84,13 @@ internal sealed class BetaExam
         showDescription = document["ShowDescription"]?.GetValue<bool>() ?? false,
         template = document["ExamTemplate"]?.GetValue<string>() ?? "automatic",
         sets = document["PracticeSets"],
+        caseStudies = Entries("CaseStudies").Select(study => new
+        {
+            id = study["Id"]?.GetValue<string>(),
+            title = study["Title"]?.GetValue<string>(),
+            scenario = study["Scenario"]?.GetValue<string>(),
+            exhibits = (study["Exhibits"] as JsonArray ?? new JsonArray()).Select(item => item?["Name"]?.GetValue<string>())
+        }).ToArray(),
         sections = document["Sections"],
         objectives = document["Objectives"],
         questions = questions.Select(question => new
@@ -122,13 +185,16 @@ internal sealed class BetaExam
         return (id, title);
     }
 
-    internal int AddQuestion(bool multiple, string? setId)
+    internal int AddQuestion(bool multiple, string? setId, string? studyId = null)
     {
         var sets = document["PracticeSets"] as JsonArray;
         if (sets != null && !sets.Any(set => set?["Id"]?.GetValue<string>() == setId))
             setId = sets.FirstOrDefault()?["Id"]?.GetValue<string>();
+        if (FindCaseStudy(studyId) == null) studyId = null;
+        if (studyId != null) setId = null;
         questions.Add(new JsonObject
         {
+            ["CaseStudyId"] = studyId,
             ["Name"] = $"Question {Count + 1}", ["PracticeSetId"] = setId, ["ObjectiveIds"] = new JsonArray(),
             ["Stem"] = "", ["Explanation"] = "", ["Choices"] = new JsonArray("", "", "", ""),
             ["Correct"] = new JsonArray(), ["MultipleSelect"] = multiple, ["Shuffle"] = true, ["Exhibits"] = new JsonArray()

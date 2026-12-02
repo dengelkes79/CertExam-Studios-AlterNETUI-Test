@@ -157,6 +157,10 @@ internal static class TableEditorPage
             #exam-views { margin-bottom: 12px; display: flex; flex-wrap: wrap; gap: 6px }
             #exam-views[hidden] { display: none }
             #exam-views button[aria-pressed="true"] { background: #38268d; color: white }
+            #case-view label { display: grid; gap: 5px; margin: 10px 0 }
+            #case-scenario { min-height: 160px; resize: vertical; padding: 8px; font: inherit }
+            #case-exhibits { padding: 0; list-style: none }
+            #case-exhibits li { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 0 }
             #exam-properties label { display: grid; gap: 5px; margin: 10px 0 }
             #exam-properties label:has(input[type="checkbox"]) { display: flex; align-items: center }
             #exam-properties textarea { min-height: 100px; resize: vertical; padding: 8px; font: inherit }
@@ -222,6 +226,7 @@ internal static class TableEditorPage
             <button id="open-exam" type="button">Open…</button>
             <button id="save-exam-copy" type="button" disabled>Save exam copy…</button>
             <button id="add-question" type="button" disabled>+ Add Question</button>
+            <button id="add-case-study" type="button" disabled>+ Case Study</button>
             <button id="preview" type="button" aria-pressed="false" disabled>Preview</button>
           </div>
           <main id="workspace">
@@ -264,6 +269,8 @@ internal static class TableEditorPage
                   <dt>Practice set</dt><dd id="summary-practice-set"></dd>
                   <dt>Exam objectives</dt><dd id="summary-question-objectives"></dd>
                   <dt>Context</dt><dd id="summary-question-context"></dd>
+                  <dt><label for="question-case-study">Case Study</label></dt>
+                  <dd><select id="question-case-study"></select></dd>
                 </dl>
                 <div id="choice-properties" hidden>
                   <label>Answer type
@@ -298,6 +305,15 @@ internal static class TableEditorPage
                 <button type="button" data-view="exam-properties">Properties</button>
                 <button type="button" data-view="exam-sections">Sections</button>
               </nav>
+              <section id="case-view" hidden>
+                <h2>Case Study</h2>
+                <label>Title <input id="case-title"></label>
+                <label>Scenario <textarea id="case-scenario"></textarea></label>
+                <button type="button" id="add-case-question">+ Add Question</button>
+                <h2>Exhibits</h2>
+                <button type="button" id="attach-case-exhibit">Attach Exhibit…</button>
+                <ul id="case-exhibits"></ul>
+              </section>
               <section id="exam-properties" hidden>
                 <h2>Exam Properties</h2>
                 <label>Exam name <input data-property="Name"></label>
@@ -1378,16 +1394,20 @@ internal static class TableEditorPage
             document.getElementById('new-exam').onclick = () => {
               if (canReplaceDraft()) window.location.href = 'https://certexam.invalid/new-exam';
             };
-            addQuestion.onclick = () => {
+            let addQuestionToCase = false;
+            function openQuestionType(forCase) {
+              addQuestionToCase = forCase;
               questionTypeForm.reset();
               questionTypeDialog.showModal();
-            };
+            }
+            addQuestion.onclick = () => openQuestionType(false);
             document.getElementById('cancel-question-type').onclick = () => questionTypeDialog.close();
             questionTypeForm.addEventListener('submit', event => {
               event.preventDefault();
               const type = new FormData(questionTypeForm).get('question-type');
               questionTypeDialog.close();
-              sendExamAction('add-question/' + type);
+              if (addQuestionToCase && activeCaseId) sendExamAction('case/add-' + type + '/' + encodeURIComponent(activeCaseId));
+              else sendExamAction('add-question/' + type);
             });
             const tree = document.getElementById('practice-set-tree');
             const examRoot = document.getElementById('exam-root');
@@ -1465,6 +1485,50 @@ internal static class TableEditorPage
             const views = document.getElementById('exam-views');
             const propertyFields = [...document.querySelectorAll('[data-property]')];
 
+            const addCase = document.getElementById('add-case-study');
+            const caseView = document.getElementById('case-view');
+            const caseTitle = document.getElementById('case-title');
+            const caseScenario = document.getElementById('case-scenario');
+            const caseExhibits = document.getElementById('case-exhibits');
+            const questionCase = document.getElementById('question-case-study');
+            let studies = new Map();
+            let activeCaseId = null;
+            addCase.onclick = () => sendExamAction('case/create');
+            document.getElementById('add-case-question').onclick = () => openQuestionType(true);
+            document.getElementById('attach-case-exhibit').onclick = () =>
+              sendExamAction('case/attach/' + encodeURIComponent(activeCaseId));
+            for (const field of [caseTitle, caseScenario]) field.oninput = () => {
+              examChanged = true;
+              const study = studies.get(activeCaseId);
+              if (!study) return;
+              study.title = caseTitle.value;
+              study.scenario = caseScenario.value;
+              const group = [...tree.children].find(row => row.dataset.case === activeCaseId);
+              if (group) group.querySelector('summary').textContent = (study.title || 'Case Study') + ' (' + (group.children.length - 1) + ')';
+            };
+            questionCase.onchange = () => sendExamAction('case/link/' + encodeURIComponent(questionCase.value));
+            function renderCase(id) {
+              const study = studies.get(id);
+              if (!study) return;
+              activeCaseId = id;
+              caseTitle.value = study.title ?? '';
+              caseScenario.value = study.scenario ?? '';
+              caseExhibits.replaceChildren();
+              for (const [index, name] of (study.exhibits ?? []).entries()) {
+                const row = document.createElement('li');
+                const remove = document.createElement('button');
+                remove.type = 'button';
+                remove.textContent = 'Remove';
+                remove.setAttribute('aria-label', 'Remove ' + name);
+                remove.onclick = () => sendExamAction('case/remove-exhibit/' + encodeURIComponent(id) + '/' + index);
+                row.append(document.createTextNode(name ?? ''), remove);
+                caseExhibits.append(row);
+              }
+              const group = [...tree.children].find(row => row.dataset.case === id);
+              if (group) group.open = true;
+              showView('case-view');
+            }
+
             let workspaceMode = 'welcome';
             let activeExamView = 'question-view';
             let selectedQuestion = null;
@@ -1506,12 +1570,17 @@ internal static class TableEditorPage
               document.getElementById('exam-summary').hidden = workspaceMode !== 'exam' || !!question;
               document.getElementById('question-summary').hidden = !question;
               choiceProperties.hidden = !question || answers.hidden || preview;
+              questionCase.disabled = preview || !studies.size;
               if (!question) return;
               const info = catalogQuestions[question.number - 1];
               document.getElementById('summary-question-name').textContent = info?.name || 'Question ' + question.number;
               document.getElementById('summary-answer-type').textContent = question.answerType || 'Question';
               document.getElementById('summary-practice-set').textContent = practiceSetNames.get(info?.set) || 'Unassigned';
               document.getElementById('summary-question-context').textContent = question.caseStudy ? 'Case Study' : 'Standard Exam';
+              questionCase.replaceChildren(new Option('Standard question', ''));
+              for (const [id, study] of studies) questionCase.add(new Option(study.title || 'Case Study', id));
+              questionCase.value = info?.caseStudyId ?? '';
+
               const ids = new Set(answers.hidden ? info?.objectives ?? [] : assignedObjectives);
               const labels = catalog?.objectives.filter(item => ids.has(item.Id))
                 .map(item => [item.Code, item.Title].filter(Boolean).join(' — ')) ?? [];
@@ -1520,7 +1589,8 @@ internal static class TableEditorPage
 
             function showView(id) {
               activeExamView = id;
-              if (id !== 'question-view') examRoot.setAttribute('aria-current', 'true');
+              caseView.hidden = id !== 'case-view';
+              if (id !== 'question-view' && id !== 'case-view') examRoot.setAttribute('aria-current', 'true');
               else examRoot.removeAttribute('aria-current');
               refreshOrganizeActions();
               refreshSelectionProperties();
@@ -1564,13 +1634,13 @@ internal static class TableEditorPage
             const contextSelector = '.tree-question, #practice-set-tree summary, #exam-root';
             explorer.addEventListener('contextmenu', event => {
               const row = event.target.closest(contextSelector);
-              if (!row) return;
+              if (!row || row.matches('summary') && row.parentElement.dataset.case) return;
               event.preventDefault();
               openExplorerMenu(row, event.clientX, event.clientY);
             });
             explorer.addEventListener('keydown', event => {
               const row = event.target.closest(contextSelector);
-              if (!row || !(event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10'))) return;
+              if (!row || row.matches('summary') && row.parentElement.dataset.case || !(event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10'))) return;
               event.preventDefault();
               const box = row.getBoundingClientRect();
               openExplorerMenu(row, box.left, box.bottom);
@@ -1669,16 +1739,30 @@ internal static class TableEditorPage
               const groups = new Map();
               practiceSetNames = new Map((workspace.sets ?? []).map(set => [set.Id, set.Title]));
               for (const set of workspace.sets ?? []) groups.set(set.Id, [set.Title, []]);
+              studies = new Map((workspace.caseStudies ?? []).map(study => [study.id, study]));
+              const caseGroups = new Map([...studies].map(([id, study]) => [id, [study.title || 'Case Study', []]]));
               const other = ['Other questions', []];
               workspace.questions.forEach((question, index) =>
-                (groups.get(question.set) ?? other)[1].push({name: question.name || 'Question ' + (index + 1), number: index + 1}));
-              for (const [id, [title, questions]] of [...groups, [null, other]]) {
+                (caseGroups.get(question.caseStudyId) ?? groups.get(question.set) ?? other)[1]
+                  .push({name: question.name || 'Question ' + (index + 1), number: index + 1}));
+              const branches = [
+                ...[...groups].map(([id, group]) => [id, group, false]),
+                ...[...caseGroups].map(([id, group]) => [id, group, true]),
+                [null, other, false]
+              ];
+              for (const [id, [title, questions], isCase] of branches) {
                 if (!id && !questions.length) continue;
                 const group = document.createElement('details');
-                if (id) group.dataset.set = id;
+                if (id) group.dataset[isCase ? 'case' : 'set'] = id;
                 const summary = document.createElement('summary');
                 summary.textContent = title + ' (' + questions.length + ')';
-                summary.onclick = () => selectPracticeSet(id);
+                summary.onclick = event => {
+                  if (!isCase) selectPracticeSet(id);
+                  else {
+                    event.preventDefault();
+                    sendExamAction('case/select/' + encodeURIComponent(id));
+                  }
+                };
                 group.append(summary);
                 group.open = questions.some(question => question.number === number);
                 for (const question of questions) {
@@ -1690,7 +1774,7 @@ internal static class TableEditorPage
                   button.textContent = question.name;
                   button.onclick = () => {
                     if (question.number === Number(examNavigation.dataset.questionNumber)) {
-                      selectPracticeSet(id);
+                      selectPracticeSet(isCase ? null : id);
                       showView('question-view');
                     }
                     else sendExamAction('exam-question/' + question.number);
@@ -1912,6 +1996,10 @@ internal static class TableEditorPage
               examNavigation.dataset.practiceSet = setId ?? '';
               examChanged ||= changedAnswers;
               examNavigation.dataset.examCatalog = catalog ? JSON.stringify(catalog) : '';
+              const study = studies.get(activeCaseId);
+              examNavigation.dataset.caseDraft = study ? JSON.stringify({
+                Id: activeCaseId, Title: study.title ?? '', Scenario: study.scenario ?? ''
+              }) : '';
               examNavigation.dataset.examProperties = JSON.stringify(Object.fromEntries(propertyFields.map(field =>
                 [field.dataset.property, field.type === 'checkbox' ? field.checked : field.value])));
               window.location.href = 'https://certexam.invalid/' + path;
@@ -1933,7 +2021,7 @@ internal static class TableEditorPage
               examRootRow.hidden = mode !== 'exam';
               document.getElementById('welcome').hidden = true;
               document.getElementById('save').disabled = mode !== 'html';
-              saveExamCopy.disabled = addQuestion.disabled = addPracticeSet.disabled = mode !== 'exam';
+              saveExamCopy.disabled = addQuestion.disabled = addPracticeSet.disabled = addCase.disabled = mode !== 'exam';
               previewButton.disabled = mode === 'exam' && number === 0;
               search.disabled = document.getElementById('find-next').disabled = count === 0;
               document.getElementById('status-question-count').textContent = 'Questions: ' + count;
@@ -1968,10 +2056,11 @@ internal static class TableEditorPage
               if (event.key === 'Enter') document.getElementById('find-next').click();
             });
 
-            window.showExamQuestion = ({title, number, count, html, newExam, workspace, choices, caseStudy, answerType, addedSetId, addedSetTitle, canPaste}) => {
+            window.showExamQuestion = ({title, number, count, html, newExam, workspace, choices, caseStudy, answerType, addedSetId, addedSetTitle, canPaste, selectedCaseStudy}) => {
               showWorkspace('exam', count, number);
               if (newExam) setExamExpanded(true);
               if (workspace) setupWorkspace(workspace, number);
+              activeCaseId = null;
               selectPracticeSet(addedSetId ?? catalogQuestions[number - 1]?.set ?? practiceSetNames.keys().next().value);
               if (addedSetId) {
                 for (const group of tree.children)
@@ -2002,6 +2091,7 @@ internal static class TableEditorPage
               views.querySelector('[data-view="question-view"]').disabled = number === 0;
               showAnswers(choices);
               refreshSelectionProperties();
+              if (selectedCaseStudy) renderCase(selectedCaseStudy);
               status.textContent = addedSetTitle ? addedSetTitle + ' added. Save an exam copy to keep it.' : 'Ready';
             };
 
@@ -2016,6 +2106,8 @@ internal static class TableEditorPage
             window.openStandaloneDocument = html => {
               examNavigation.hidden = views.hidden = true;
               tree.replaceChildren();
+              studies.clear();
+              activeCaseId = null;
               search.value = '';
               showWorkspace('html', 0, 0);
               selectedQuestion = null;
