@@ -13,6 +13,7 @@ public partial class MainWindow : Window
     private const string OpenLinkPrefix = "https://certexam.invalid/open-link?url=";
     private readonly WebBrowser browser = new("about:blank") { Dock = DockStyle.Fill, HasBorder = false };
     private BetaExam? exam;
+    private static BetaExam.PracticeSetClip? copiedPracticeSet;
 
     public MainWindow()
     {
@@ -53,6 +54,7 @@ public partial class MainWindow : Window
                 return;
             }
             if (url == "https://certexam.invalid/open") App.InvokeIdle(() => Run(OpenDocument));
+            if (url == "https://certexam.invalid/new-window") App.InvokeIdle(() => Run(() => new MainWindow().Show()));
             if (url == "https://certexam.invalid/open-exam") App.InvokeIdle(() => Run(OpenExam));
             if (url == "https://certexam.invalid/save-exam-copy") App.InvokeIdle(() => Run(SaveExamCopy));
             if (url == "https://certexam.invalid/new-exam") App.InvokeIdle(() => Run(NewExam));
@@ -148,6 +150,33 @@ public partial class MainWindow : Window
     {
         if (exam is not { } current) return;
         string? setId = CaptureExamQuestion(current);
+        if (action == "copy-set")
+        {
+            if (current.CopyPracticeSet(setId) is { } clip)
+            {
+                copiedPracticeSet = clip;
+                browser.RunScriptAsync("window.practiceSetCopied();", null);
+            }
+            return;
+        }
+        if (action == "paste-set")
+        {
+            if (copiedPracticeSet == null) throw new InvalidOperationException("Copy a practice set from an open exam first.");
+            var added = current.PastePracticeSet(copiedPracticeSet);
+            ShowExamQuestion(current, current.Index, refreshWorkspace: true, addedPracticeSet: added);
+            return;
+        }
+
+        var reorder = action.Split('/');
+        if (reorder.Length == 4 && reorder[0] == "reorder" &&
+            int.TryParse(reorder[1], out int source) && int.TryParse(reorder[2], out int target) &&
+            reorder[3] is "before" or "after")
+        {
+            int reordered = current.ReorderQuestion(source - 1, target - 1, reorder[3] == "after");
+            ShowExamQuestion(current, reordered, refreshWorkspace: true);
+            return;
+        }
+
         int originalIndex = current.Index;
         var parts = action.Split('/');
         if (parts.Length > 2) return;

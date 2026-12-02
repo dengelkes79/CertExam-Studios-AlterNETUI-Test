@@ -35,6 +35,7 @@ internal sealed class BetaExam
             name = question?["Name"]?.GetValue<string>(),
             set = question?["PracticeSetId"]?.GetValue<string>(),
             caseStudy = !string.IsNullOrEmpty(question?["CaseStudyId"]?.GetValue<string>()),
+            caseStudyId = question?["CaseStudyId"]?.GetValue<string>(),
             objectives = question?["ObjectiveIds"]
         }).ToArray()
     };
@@ -199,6 +200,121 @@ internal sealed class BetaExam
         }
         sets.Remove(set);
         return selected == null ? -1 : questions.IndexOf(selected);
+    }
+
+    internal int ReorderQuestion(int source, int target, bool after)
+    {
+        if (source < 0 || source >= Count || target < 0 || target >= Count || source == target)
+            return Index;
+        var item = questions[source]!.AsObject();
+        var anchor = questions[target]!.AsObject();
+        var study = item["CaseStudyId"]?.GetValue<string>() ?? "";
+        if (study != (anchor["CaseStudyId"]?.GetValue<string>() ?? "") ||
+            item["PracticeSetId"]?.GetValue<string>() != anchor["PracticeSetId"]?.GetValue<string>())
+            return Index;
+        int destination = target + (after ? 1 : 0) - (source < target ? 1 : 0);
+        if (destination == source) return Index;
+        questions.RemoveAt(source);
+        questions.Insert(destination, item);
+        return destination;
+    }
+
+    internal sealed record PracticeSetClip(JsonObject Set, JsonObject[] Questions,
+        bool[] ValidateQuestions, JsonObject[] Sections, JsonObject[] Objectives);
+
+    private IEnumerable<JsonObject> Entries(string key) =>
+        (document[key] as JsonArray ?? new JsonArray()).OfType<JsonObject>();
+
+    internal PracticeSetClip? CopyPracticeSet(string? id)
+    {
+        if (id == null || Entries("PracticeSets").FirstOrDefault(set => set["Id"]?.GetValue<string>() == id) is not { } set)
+            return null;
+        var source = questions.OfType<JsonObject>().Where(question => question["PracticeSetId"]?.GetValue<string>() == id &&
+            string.IsNullOrEmpty(question["CaseStudyId"]?.GetValue<string>())).ToArray();
+        var copies = source.Select(question =>
+        {
+            var copy = (JsonObject)question.DeepClone();
+            if (pending.TryGetValue(question, out var content))
+            {
+                UpdateField(copy, "Stem", content.Question);
+                UpdateField(copy, "Explanation", content.Explanation);
+            }
+            return copy;
+        }).ToArray();
+        var objectiveIds = copies.SelectMany(question => (question["ObjectiveIds"] as JsonArray ?? new JsonArray()))
+            .Select(id => id?.GetValue<string>()).ToHashSet();
+        var objectives = Entries("Objectives").Where(item => objectiveIds.Contains(item["Id"]?.GetValue<string>())).ToArray();
+        var sections = Entries("Sections").Where(section => objectives.Any(objective =>
+            objective["SectionId"]?.GetValue<string>() is { Length: > 0 } sectionId
+                ? sectionId == section["Id"]?.GetValue<string>()
+                : objective["Section"]?.GetValue<string>() == section["Title"]?.GetValue<string>()));
+        return new((JsonObject)set.DeepClone(), copies, source.Select(authored.Contains).ToArray(),
+            sections.Select(item => (JsonObject)item.DeepClone()).ToArray(),
+            objectives.Select(item => (JsonObject)item.DeepClone()).ToArray());
+    }
+
+    internal (string Id, string Title) PastePracticeSet(PracticeSetClip clip)
+    {
+        var set = (JsonObject)clip.Set.DeepClone();
+        string id = Guid.NewGuid().ToString("N");
+        string name = set["Title"]?.GetValue<string>() ?? "Practice Set";
+        var names = Entries("PracticeSets").Select(item => item["Title"]?.GetValue<string>()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        string title = name;
+        for (int suffix = 2; names.Contains(title); suffix++) title = $"{name} ({suffix})";
+        set["Id"] = id;
+        set["Title"] = title;
+
+        var sections = (JsonArray?)document["Sections"]?.DeepClone() ?? new();
+        var objectives = (JsonArray?)document["Objectives"]?.DeepClone() ?? new();
+        var sectionIds = new Dictionary<string, string>();
+        foreach (var section in clip.Sections)
+        {
+            if (section["Id"]?.GetValue<string>() is { Length: > 0 } oldId)
+                sectionIds[oldId] = AddCatalogEntry(sections, (JsonObject)section.DeepClone(), oldId);
+        }
+        var objectiveIds = new Dictionary<string, string>();
+        foreach (var objective in clip.Objectives)
+        {
+            if (objective["Id"]?.GetValue<string>() is not { Length: > 0 } oldId) continue;
+            var copy = (JsonObject)objective.DeepClone();
+            string? oldSection = copy["SectionId"]?.GetValue<string>();
+            if (string.IsNullOrEmpty(oldSection))
+                oldSection = clip.Sections.FirstOrDefault(section =>
+                    section["Title"]?.GetValue<string>() == copy["Section"]?.GetValue<string>())?["Id"]?.GetValue<string>();
+            if (oldSection != null && sectionIds.TryGetValue(oldSection, out var sectionId))
+                copy["SectionId"] = sectionId;
+            objectiveIds[oldId] = AddCatalogEntry(objectives, copy, oldId);
+        }
+        var copies = clip.Questions.Select(question =>
+        {
+            var copy = (JsonObject)question.DeepClone();
+            copy["PracticeSetId"] = id;
+            if (copy["ObjectiveIds"] is JsonArray refs)
+                copy["ObjectiveIds"] = new JsonArray(refs.OfType<JsonValue>().Select(value => value.GetValue<string>())
+                    .Where(objectiveIds.ContainsKey).Select(key => (JsonNode?)JsonValue.Create(objectiveIds[key])).ToArray());
+            return copy;
+        }).ToArray();
+
+        document["Sections"] = sections;
+        document["Objectives"] = objectives;
+        if (document["PracticeSets"] is not JsonArray sets)
+            document["PracticeSets"] = sets = new JsonArray();
+        sets.Add(set);
+        for (int i = 0; i < copies.Length; i++)
+        {
+            questions.Add(copies[i]);
+            if (clip.ValidateQuestions[i]) authored.Add(copies[i]);
+        }
+        return (id, title);
+    }
+
+    private static string AddCatalogEntry(JsonArray entries, JsonObject item, string id)
+    {
+        var existing = entries.FirstOrDefault(entry => entry?["Id"]?.GetValue<string>() == id);
+        if (existing != null && JsonNode.DeepEquals(existing, item)) return id;
+        if (existing != null) item["Id"] = id = Guid.NewGuid().ToString("N");
+        entries.Add(item);
+        return id;
     }
 
     internal int MoveQuestion(int direction)

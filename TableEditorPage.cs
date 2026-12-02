@@ -132,6 +132,9 @@ internal static class TableEditorPage
             #toggle-exam-tree { padding: 0 8px }
             #exam-root[aria-current="true"] { background: #e4d9fa; border-color: #b7afc6 }
             #practice-set-tree { margin-left: 12px; padding-left: 7px; border-left: 1px solid #e2ddeb }
+            .tree-question[draggable="true"] { cursor: grab }
+            .tree-question[data-drop="before"] { box-shadow: inset 0 2px #007b70 }
+            .tree-question[data-drop="after"] { box-shadow: inset 0 -2px #007b70 }
             #explorer-menu { position: fixed; z-index: 4; min-width: 166px; padding: 5px;
               border: 1px solid #b7afc6; border-radius: 8px; background: white; box-shadow: 0 5px 14px #2b196f30 }
             #explorer-menu button { display: block; width: 100%; border: 0; text-align: left }
@@ -192,6 +195,7 @@ internal static class TableEditorPage
         <body>
           <nav class="menu-bar" aria-label="Application menu">
             <details><summary>File</summary><div class="menu-items">
+              <button type="button" id="new-window">New Window</button>
               <button type="button" data-action="new-exam">New Exam</button>
               <button type="button" data-action="open-exam">Open Exam…</button>
               <button type="button" data-action="save-exam-copy" disabled>Save Exam Copy…</button>
@@ -385,6 +389,8 @@ internal static class TableEditorPage
             <button type="button" data-context="up">Move Up</button>
             <button type="button" data-context="down">Move Down</button>
             <button type="button" data-context="delete-question">Delete Question…</button>
+            <button type="button" data-context="copy-set">Copy Practice Set</button>
+            <button type="button" data-context="paste-set">Paste Practice Set</button>
             <button type="button" data-context="delete-set">Delete Practice Set…</button>
             <button type="button" data-context="properties">Properties</button>
           </div>
@@ -1540,26 +1546,30 @@ internal static class TableEditorPage
             function openExplorerMenu(row, x, y) {
               contextRow = row;
               const isQuestion = row.matches('.tree-question');
+              const isExam = row === examRoot;
               const setId = row.parentElement.dataset.set;
               for (const button of explorerMenu.querySelectorAll('[data-context]')) {
                 const action = button.dataset.context;
-                button.hidden = isQuestion ? action === 'delete-set' : !['paste', 'delete-set'].includes(action);
+                button.hidden = isQuestion ? action.endsWith('-set') :
+                  isExam ? action !== 'paste-set' : !['paste', 'copy-set', 'paste-set', 'delete-set'].includes(action);
                 button.disabled = action === 'paste' ? !canPasteQuestion || !setId :
-                  action === 'delete-set' && (!setId || practiceSetNames.size <= 1);
+                  action === 'copy-set' ? !setId : action === 'delete-set' && (!setId || practiceSetNames.size <= 1);
               }
               explorerMenu.hidden = false;
               explorerMenu.style.left = Math.max(0, Math.min(x, innerWidth - explorerMenu.offsetWidth)) + 'px';
               explorerMenu.style.top = Math.max(0, Math.min(y, innerHeight - explorerMenu.offsetHeight)) + 'px';
               explorerMenu.querySelector('button:not([hidden]):not(:disabled)')?.focus();
             }
-            tree.addEventListener('contextmenu', event => {
-              const row = event.target.closest('.tree-question, summary');
+            const explorer = document.getElementById('explorer');
+            const contextSelector = '.tree-question, #practice-set-tree summary, #exam-root';
+            explorer.addEventListener('contextmenu', event => {
+              const row = event.target.closest(contextSelector);
               if (!row) return;
               event.preventDefault();
               openExplorerMenu(row, event.clientX, event.clientY);
             });
-            tree.addEventListener('keydown', event => {
-              const row = event.target.closest('.tree-question, summary');
+            explorer.addEventListener('keydown', event => {
+              const row = event.target.closest(contextSelector);
               if (!row || !(event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10'))) return;
               event.preventDefault();
               const box = row.getBoundingClientRect();
@@ -1583,6 +1593,61 @@ internal static class TableEditorPage
               closeExplorerMenu(true);
               if (action === 'properties') row.click();
               else organize(action, number, setId);
+            });
+
+            document.getElementById('new-window').onclick = () => {
+              window.location.href = 'https://certexam.invalid/new-window';
+            };
+            window.practiceSetCopied = () => {
+              status.textContent = 'Practice set copied. Paste it from the destination exam’s Explorer.';
+            };
+
+            let draggedQuestion = null;
+            let dropRow = null;
+            function clearDropMarker() {
+              if (dropRow) delete dropRow.dataset.drop;
+              dropRow = null;
+            }
+            function getDropRow(event) {
+              const row = event.target.closest('.tree-question');
+              if (!draggedQuestion || !row || row === draggedQuestion || row.parentElement !== draggedQuestion.parentElement)
+                return null;
+              const source = catalogQuestions[Number(draggedQuestion.dataset.number) - 1];
+              const target = catalogQuestions[Number(row.dataset.number) - 1];
+              return (source.caseStudyId ?? '') === (target.caseStudyId ?? '') && source.set === target.set ? row : null;
+            }
+            function dropPosition(row, y) {
+              const bounds = row.getBoundingClientRect();
+              return y < bounds.top + bounds.height / 2 ? 'before' : 'after';
+            }
+            tree.addEventListener('dragstart', event => {
+              draggedQuestion = event.target.closest('.tree-question');
+              if (!draggedQuestion) return;
+              event.dataTransfer.effectAllowed = 'move';
+              event.dataTransfer.setData('text/plain', draggedQuestion.dataset.number);
+            });
+            tree.addEventListener('dragover', event => {
+              const row = getDropRow(event);
+              clearDropMarker();
+              if (!row) return;
+              event.preventDefault();
+              event.dataTransfer.dropEffect = 'move';
+              dropRow = row;
+              row.dataset.drop = dropPosition(row, event.clientY);
+            });
+            tree.addEventListener('dragleave', clearDropMarker);
+            tree.addEventListener('dragend', () => {
+              clearDropMarker();
+              draggedQuestion = null;
+            });
+            tree.addEventListener('drop', event => {
+              const row = getDropRow(event);
+              clearDropMarker();
+              if (!row) return;
+              event.preventDefault();
+              const source = draggedQuestion.dataset.number;
+              draggedQuestion = null;
+              sendExamAction('organize/reorder/' + source + '/' + row.dataset.number + '/' + dropPosition(row, event.clientY));
             });
 
             function selectPracticeSet(id) {
@@ -1620,6 +1685,7 @@ internal static class TableEditorPage
                   const button = document.createElement('button');
                   button.type = 'button';
                   button.className = 'tree-question';
+                  button.draggable = true;
                   button.dataset.number = question.number;
                   button.textContent = question.name;
                   button.onclick = () => {
