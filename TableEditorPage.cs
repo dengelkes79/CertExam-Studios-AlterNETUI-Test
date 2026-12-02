@@ -310,6 +310,7 @@ internal static class TableEditorPage
                 <label>Title <input id="case-title"></label>
                 <label>Scenario <textarea id="case-scenario"></textarea></label>
                 <button type="button" id="add-case-question">+ Add Question</button>
+                <button type="button" id="delete-case-study">Delete Case Study…</button>
                 <h2>Exhibits</h2>
                 <button type="button" id="attach-case-exhibit">Attach Exhibit…</button>
                 <ul id="case-exhibits"></ul>
@@ -408,6 +409,7 @@ internal static class TableEditorPage
             <button type="button" data-context="copy-set">Copy Practice Set</button>
             <button type="button" data-context="paste-set">Paste Practice Set</button>
             <button type="button" data-context="delete-set">Delete Practice Set…</button>
+            <button type="button" data-context="delete-case">Delete Case Study…</button>
             <button type="button" data-context="properties">Properties</button>
           </div>
           <div id="image-selection" hidden aria-hidden="true">
@@ -1394,19 +1396,20 @@ internal static class TableEditorPage
             document.getElementById('new-exam').onclick = () => {
               if (canReplaceDraft()) window.location.href = 'https://certexam.invalid/new-exam';
             };
-            let addQuestionToCase = false;
-            function openQuestionType(forCase) {
-              addQuestionToCase = forCase;
+            let newQuestionCaseId = null;
+            function openQuestionType(caseId) {
+              newQuestionCaseId = caseId;
               questionTypeForm.reset();
               questionTypeDialog.showModal();
             }
-            addQuestion.onclick = () => openQuestionType(false);
+            addQuestion.onclick = () => openQuestionType(activeExamView === 'case-view' ? activeCaseId :
+              activeExamView === 'question-view' ? catalogQuestions[(selectedQuestion?.number ?? 0) - 1]?.caseStudyId : null);
             document.getElementById('cancel-question-type').onclick = () => questionTypeDialog.close();
             questionTypeForm.addEventListener('submit', event => {
               event.preventDefault();
               const type = new FormData(questionTypeForm).get('question-type');
               questionTypeDialog.close();
-              if (addQuestionToCase && activeCaseId) sendExamAction('case/add-' + type + '/' + encodeURIComponent(activeCaseId));
+              if (newQuestionCaseId) sendExamAction('case/add-' + type + '/' + encodeURIComponent(newQuestionCaseId));
               else sendExamAction('add-question/' + type);
             });
             const tree = document.getElementById('practice-set-tree');
@@ -1494,7 +1497,15 @@ internal static class TableEditorPage
             let studies = new Map();
             let activeCaseId = null;
             addCase.onclick = () => sendExamAction('case/create');
-            document.getElementById('add-case-question').onclick = () => openQuestionType(true);
+            document.getElementById('add-case-question').onclick = () => openQuestionType(activeCaseId);
+            document.getElementById('delete-case-study').onclick = () => deleteCaseStudy(activeCaseId);
+            function deleteCaseStudy(id) {
+              const study = studies.get(id);
+              if (!study) return;
+              const count = catalogQuestions.filter(question => question.caseStudyId === id).length;
+              if (window.confirm('Delete ' + (study.title || 'this case study') + ', its exhibits, and its ' + count + ' linked question(s) from this draft?'))
+                sendExamAction('case/delete/' + encodeURIComponent(id));
+            }
             document.getElementById('attach-case-exhibit').onclick = () =>
               sendExamAction('case/attach/' + encodeURIComponent(activeCaseId));
             for (const field of [caseTitle, caseScenario]) field.oninput = () => {
@@ -1617,10 +1628,12 @@ internal static class TableEditorPage
               contextRow = row;
               const isQuestion = row.matches('.tree-question');
               const isExam = row === examRoot;
+              const isCase = row.matches('summary') && !!row.parentElement.dataset.case;
               const setId = row.parentElement.dataset.set;
               for (const button of explorerMenu.querySelectorAll('[data-context]')) {
                 const action = button.dataset.context;
-                button.hidden = isQuestion ? action.endsWith('-set') :
+                button.hidden = isCase ? !['delete-case', 'properties'].includes(action) :
+                  isQuestion ? action.endsWith('-set') || action === 'delete-case' :
                   isExam ? action !== 'paste-set' : !['paste', 'copy-set', 'paste-set', 'delete-set'].includes(action);
                 button.disabled = action === 'paste' ? !canPasteQuestion || !setId :
                   action === 'copy-set' ? !setId : action === 'delete-set' && (!setId || practiceSetNames.size <= 1);
@@ -1634,13 +1647,13 @@ internal static class TableEditorPage
             const contextSelector = '.tree-question, #practice-set-tree summary, #exam-root';
             explorer.addEventListener('contextmenu', event => {
               const row = event.target.closest(contextSelector);
-              if (!row || row.matches('summary') && row.parentElement.dataset.case) return;
+              if (!row) return;
               event.preventDefault();
               openExplorerMenu(row, event.clientX, event.clientY);
             });
             explorer.addEventListener('keydown', event => {
               const row = event.target.closest(contextSelector);
-              if (!row || row.matches('summary') && row.parentElement.dataset.case || !(event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10'))) return;
+              if (!row || !(event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10'))) return;
               event.preventDefault();
               const box = row.getBoundingClientRect();
               openExplorerMenu(row, box.left, box.bottom);
@@ -1662,6 +1675,7 @@ internal static class TableEditorPage
               const setId = row.parentElement.dataset.set ?? null;
               closeExplorerMenu(true);
               if (action === 'properties') row.click();
+              else if (action === 'delete-case') deleteCaseStudy(row.parentElement.dataset.case);
               else organize(action, number, setId);
             });
 
@@ -1757,8 +1771,12 @@ internal static class TableEditorPage
                 const summary = document.createElement('summary');
                 summary.textContent = title + ' (' + questions.length + ')';
                 summary.onclick = event => {
-                  if (!isCase) selectPracticeSet(id);
-                  else {
+                  if (!isCase) {
+                    selectPracticeSet(id);
+                    if (activeExamView === 'case-view' ||
+                        (activeExamView === 'question-view' && selectedQuestion?.caseStudy))
+                      showView('exam-properties');
+                  } else {
                     event.preventDefault();
                     sendExamAction('case/select/' + encodeURIComponent(id));
                   }

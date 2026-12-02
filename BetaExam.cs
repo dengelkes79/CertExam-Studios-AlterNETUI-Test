@@ -33,6 +33,17 @@ internal sealed class BetaExam
         return id;
     }
 
+    internal int DeleteCaseStudy(string id)
+    {
+        if (FindCaseStudy(id) is not { } study || document["CaseStudies"] is not JsonArray studies)
+            return Index;
+        var selected = Index >= 0 ? questions[Index] : null;
+        for (int i = Count - 1; i >= 0; i--)
+            if (questions[i]?["CaseStudyId"]?.GetValue<string>() == id) RemoveQuestion(i);
+        studies.Remove(study);
+        return selected == null ? -1 : questions.IndexOf(selected);
+    }
+
     internal void UpdateCaseStudy(string id, string title, string scenario)
     {
         if (FindCaseStudy(id) is not { } study) return;

@@ -170,6 +170,10 @@ public partial class MainWindow : Window
                 int index = current.AddQuestion(parts[0] == "add-multiple", null, id);
                 ShowExamQuestion(current, index, refreshWorkspace: true);
                 break;
+            case "delete":
+                int remaining = current.DeleteCaseStudy(id);
+                ShowExamQuestion(current, remaining, refreshWorkspace: true);
+                break;
             case "remove-exhibit" when parts.Length == 3 && int.TryParse(parts[2], out int exhibit):
                 current.RemoveCaseExhibit(id, exhibit);
                 ShowExamQuestion(current, current.Index, refreshWorkspace: true, selectedCaseStudy: id);
