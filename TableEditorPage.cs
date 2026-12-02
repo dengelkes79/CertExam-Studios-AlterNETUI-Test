@@ -1211,20 +1211,20 @@ internal static class TableEditorPage
             }
 
             function appendChoice(value, correct, rich) {
-              const number = answerOptions.children.length + 1;
+              const letter = String.fromCharCode(65 + answerOptions.children.length);
               const row = document.createElement('label');
               row.dataset.rich = String(!!rich);
               const key = document.createElement('input');
               key.type = multipleChoice ? 'checkbox' : 'radio';
               key.name = 'correct-answer';
               key.checked = correct;
-              key.setAttribute('aria-label', 'Mark choice ' + number + ' correct');
+              key.setAttribute('aria-label', 'Mark choice ' + letter + ' correct');
               const text = document.createElement('input');
               text.type = 'text';
               text.value = value ?? '';
               if (rich && !text.value) text.placeholder = 'Formatted choice';
-              text.setAttribute('aria-label', 'Choice ' + number);
-              row.append(key, document.createTextNode(String(number) + '.'), text);
+              text.setAttribute('aria-label', 'Choice ' + letter);
+              row.append(key, document.createTextNode(letter + '.'), text);
               answerOptions.append(row);
               return text;
             }
