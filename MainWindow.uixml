@@ -1,0 +1,5 @@
+<Window xmlns="http://schemas.alternetsoft.com/ui/2021"
+        xmlns:x="http://schemas.alternetsoft.com/ui/2021/uixml"
+        x:Class="CertExam_Studios_AlterNETUI_Test.MainWindow"
+        Title="CertExam_Studios_AlterNETUI_Test">
+</Window>

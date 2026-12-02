@@ -1,0 +1,260 @@
+using Alternet.UI;
+using HtmlAgilityPack;
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Text.Json;
+
+namespace CertExam_Studios_AlterNETUI_Test;
+
+public partial class MainWindow : Window
+{
+    private const long MaxDocumentBytes = 4 * 1024 * 1024;
+    private const string OpenLinkPrefix = "https://certexam.invalid/open-link?url=";
+    private readonly WebBrowser browser = new("about:blank") { Dock = DockStyle.Fill, HasBorder = false };
+    private BetaExam? exam;
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        Title = "CertExam Studio — Designer Beta";
+        Width = 1080;
+        Height = 780;
+        Layout = LayoutStyle.Dock;
+
+        bool initialized = false;
+        bool loadingDocument = false;
+        browser.Loaded += (_, _) =>
+        {
+            if (initialized) return;
+            initialized = true;
+            App.InvokeIdle(() =>
+            {
+                loadingDocument = true;
+                browser.NavigateToString(TableEditorPage.Html, "about:blank");
+            });
+        };
+        browser.Navigating += (_, args) =>
+        {
+            string url = args.Url?.ToString() ?? "";
+            if (url == "about:blank") return;
+            if (loadingDocument && url.StartsWith("data:text/html", StringComparison.OrdinalIgnoreCase))
+            {
+                loadingDocument = false;
+                return;
+            }
+            args.Cancel = true;
+            if (url == "https://certexam.invalid/open") App.InvokeIdle(() => Run(OpenDocument));
+            if (url == "https://certexam.invalid/open-exam") App.InvokeIdle(() => Run(OpenExam));
+            if (url == "https://certexam.invalid/save-exam-copy") App.InvokeIdle(() => Run(SaveExamCopy));
+            if (url == "https://certexam.invalid/new-exam") App.InvokeIdle(() => Run(NewExam));
+            if (url == "https://certexam.invalid/add-question/single") App.InvokeIdle(() => Run(() => AddQuestion(false)));
+            if (url == "https://certexam.invalid/add-question/multiple") App.InvokeIdle(() => Run(() => AddQuestion(true)));
+            const string questionPrefix = "https://certexam.invalid/exam-question/";
+            if (url.StartsWith(questionPrefix, StringComparison.Ordinal) &&
+                int.TryParse(url.AsSpan(questionPrefix.Length), out int questionNumber))
+                App.InvokeIdle(() => Run(() => NavigateExam(questionNumber - 1)));
+            if (url == "https://certexam.invalid/save") App.InvokeIdle(() => Run(SaveDocument));
+            if (url.StartsWith(OpenLinkPrefix, StringComparison.Ordinal))
+                App.InvokeIdle(() => Run(() => OpenWebLink(url[OpenLinkPrefix.Length..])));
+            if (url == "https://certexam.invalid/paste") App.InvokeIdle(() => Run(browser.Paste));
+            if (url == "https://certexam.invalid/paste-plain") App.InvokeIdle(() => Run(() =>
+            {
+                if (Clipboard.GetText() is { Length: > 0 } text)
+                    browser.RunScriptAsync($"window.pasteEditorText({JsonSerializer.Serialize(text)});", null);
+            }));
+        };
+        Children.Add(browser);
+    }
+
+    private static void OpenWebLink(string address)
+    {
+        if (!Uri.TryCreate(Uri.UnescapeDataString(address), UriKind.Absolute, out var uri) ||
+            (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
+            return;
+
+        using var process = Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
+    }
+
+    private void NewExam()
+    {
+        var created = BetaExam.Create();
+        ShowExamQuestion(created, -1, newExam: true);
+        exam = created;
+    }
+
+    private void AddQuestion(bool multiple)
+    {
+        if (exam is not { } current) return;
+        CaptureExamQuestion(current);
+        int index = current.AddQuestion(multiple, current.PracticeSetId);
+        ShowExamQuestion(current, index, refreshWorkspace: true);
+    }
+
+    private void OpenExam()
+    {
+        var dialog = new OpenFileDialog { Filter = "CertExam Studio Exam (*.cesx)|*.cesx" };
+        dialog.ShowAsync(this, accepted => App.InvokeIdle(() =>
+        {
+            using (dialog)
+            {
+                if (!accepted || dialog.FileName is not { Length: > 0 } path) return;
+                Run(() =>
+                {
+                    var opened = BetaExam.Open(path);
+                    ShowExamQuestion(opened, opened.Count > 0 ? 0 : -1, newExam: true);
+                    exam = opened;
+                });
+            }
+        }));
+    }
+
+    private void NavigateExam(int index)
+    {
+        if (exam == null || index < 0 || index >= exam.Count || index == exam.Index) return;
+        CaptureExamQuestion(exam);
+        ShowExamQuestion(exam, index);
+    }
+
+    private void ShowExamQuestion(BetaExam current, int index, bool newExam = false, bool refreshWorkspace = false)
+    {
+        int previous = current.Index;
+        current.Index = index;
+        try
+        {
+            var content = index >= 0 ? current.GetContent() : (Question: "", Explanation: "");
+            string data = JsonSerializer.Serialize(new
+            {
+                title = current.Title,
+                number = index + 1,
+                count = current.Count,
+                newExam,
+                workspace = newExam || refreshWorkspace ? current.Workspace() : null,
+                choices = current.Choices(),
+                caseStudy = current.IsCaseStudy,
+                answerType = current.CurrentAnswerType(),
+                html = BuildDocument(content.Question, content.Explanation)
+            });
+            browser.RunScriptAsync($"window.showExamQuestion({data});", null);
+        }
+        catch
+        {
+            current.Index = previous;
+            throw;
+        }
+    }
+
+    private void CaptureExamQuestion(BetaExam current)
+    {
+        var page = new HtmlDocument();
+        page.LoadHtml(browser.PageSource ?? "");
+        if (page.GetElementbyId("exam-navigation")?.GetAttributeValue("data-question-number", 0) != current.Index + 1)
+            throw new IOException("Wait for the question to finish loading, then try again.");
+        string? ReadChanged(string id)
+        {
+            var field = page.GetElementbyId(id);
+            return field?.GetAttributeValue("data-exam-changed", "") == "true" ? field.InnerHtml : null;
+        }
+        string? question = ReadChanged("document");
+        string? explanation = ReadChanged("explanation");
+        if (System.Text.Encoding.UTF8.GetByteCount(question ?? "") +
+            System.Text.Encoding.UTF8.GetByteCount(explanation ?? "") > MaxDocumentBytes)
+            throw new IOException("This question exceeds the 4 MB edit limit. Reduce the size of its images before saving.");
+        if (current.Index >= 0) current.Remember(question, explanation);
+        var answers = page.GetElementbyId("exam-navigation")?.GetAttributeValue("data-exam-answers", "");
+        if (!string.IsNullOrEmpty(answers) &&
+            JsonSerializer.Deserialize<ChoiceDraft>(HtmlEntity.DeEntitize(answers)) is { Choices: { } choices, Correct: { } correct } draft)
+            current.UpdateChoices(choices, correct, draft.Multiple, draft.Complexity, draft.Objectives ?? [], draft.PreserveRich ?? []);
+        var properties = page.GetElementbyId("exam-navigation")?.GetAttributeValue("data-exam-properties", "");
+        if (!string.IsNullOrEmpty(properties) &&
+            System.Text.Json.Nodes.JsonNode.Parse(HtmlEntity.DeEntitize(properties)) is System.Text.Json.Nodes.JsonObject values)
+            current.UpdateProperties(values);
+        var catalog = page.GetElementbyId("exam-navigation")?.GetAttributeValue("data-exam-catalog", "");
+        if (!string.IsNullOrEmpty(catalog) &&
+            System.Text.Json.Nodes.JsonNode.Parse(HtmlEntity.DeEntitize(catalog)) is System.Text.Json.Nodes.JsonObject entries)
+            current.UpdateCatalog(entries);
+    }
+
+    private sealed record ChoiceDraft(string[] Choices, int[] Correct, bool Multiple, int Complexity, string[] Objectives, bool[] PreserveRich);
+
+    private void SaveExamCopy()
+    {
+        if (exam is not { } current) return;
+        CaptureExamQuestion(current);
+        var dialog = new SaveFileDialog
+        {
+            Filter = "CertExam Studio Exam (*.cesx)|*.cesx",
+            FileName = current.SourcePath == null ? "New Exam.cesx" : Path.GetFileNameWithoutExtension(current.SourcePath) + " - Beta copy.cesx"
+        };
+        dialog.ShowAsync(this, accepted => App.InvokeIdle(() =>
+        {
+            using (dialog)
+            {
+                if (!accepted || dialog.FileName is not { Length: > 0 } path) return;
+                Run(() =>
+                {
+                    current.SaveCopy(path);
+                    browser.RunScriptAsync("window.examCopySaved();", null);
+                });
+            }
+        }));
+    }
+
+    private void OpenDocument()
+    {
+        var dialog = new OpenFileDialog { Filter = "HTML (*.html;*.htm)|*.html;*.htm" };
+        dialog.ShowAsync(this, accepted => App.InvokeIdle(() =>
+        {
+            using (dialog)
+            {
+                if (!accepted || dialog.FileName is not { Length: > 0 } path) return;
+                Run(() =>
+                {
+                    if (new FileInfo(path).Length > MaxDocumentBytes)
+                        throw new IOException("Choose an HTML file no larger than 4 MB.");
+                    browser.RunScriptAsync($"window.openStandaloneDocument({JsonSerializer.Serialize(File.ReadAllText(path))});", null);
+                    exam = null;
+                });
+            }
+        }));
+    }
+
+    private void SaveDocument()
+    {
+        var page = new HtmlDocument();
+        page.LoadHtml(browser.PageSource ?? "");
+        var question = page.GetElementbyId("document");
+        var explanation = page.GetElementbyId("explanation");
+        if (question == null || explanation == null) throw new IOException("The editor is still loading.");
+        string html = BuildDocument(question.InnerHtml, explanation.InnerHtml);
+        if (System.Text.Encoding.UTF8.GetByteCount(html) > MaxDocumentBytes)
+            throw new IOException("This draft exceeds the 4 MB limit. Reduce the size of its images before saving.");
+        var dialog = new SaveFileDialog { Filter = "HTML (*.html)|*.html", FileName = "exam-question.html" };
+        dialog.ShowAsync(this, accepted => App.InvokeIdle(() =>
+        {
+            using (dialog)
+            {
+                if (!accepted || dialog.FileName is not { Length: > 0 } path) return;
+                Run(() =>
+                {
+                    File.WriteAllText(path, html);
+                    browser.RunScriptAsync("window.documentSaved();", null);
+                });
+            }
+        }));
+    }
+
+    private static string BuildDocument(string question, string explanation) =>
+        "<!doctype html><html lang='en'><head><meta charset='utf-8'>" +
+        "<meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:\">" +
+        "<title>CertExam Studio Question Draft</title><style>body{font:16px 'Segoe UI',sans-serif;margin:24px}" +
+        "table{border-collapse:collapse;max-width:100%}td,th{padding:4px 8px}img{max-width:100%;height:auto}</style>" +
+        "</head><body><h1>Question</h1><section id='certexam-question'>" + question +
+        "</section><h2>Explanation</h2><section id='certexam-explanation'>" + explanation + "</section></body></html>";
+
+    private static void Run(Action action)
+    {
+        try { action(); }
+        catch (Exception error) { MessageBox.Show(error.Message, "CertExam Studio Designer"); }
+    }
+}

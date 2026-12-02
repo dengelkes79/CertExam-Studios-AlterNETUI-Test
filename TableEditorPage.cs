@@ -1,0 +1,1663 @@
+namespace CertExam_Studios_AlterNETUI_Test;
+
+internal static class TableEditorPage
+{
+    internal const string Html = """
+        <!doctype html>
+        <html lang="en">
+        <head>
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width,initial-scale=1">
+          <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob:; base-uri 'none'; form-action 'none'">
+          <title>CertExam Studio · Designer Beta</title>
+          <style>
+            * { box-sizing: border-box }
+            body { margin: 0; background: #f2f4f8; color: #242a3d; font: 16px "Segoe UI", sans-serif }
+            header { background: #2f266e; color: white; padding: 18px 24px; font-size: 22px; font-weight: 700 }
+            main { padding: 20px 24px }
+            .editor { min-height: 160px; padding: 18px; background: white; border: 1px solid #b5bdd0; border-radius: 8px; overflow: auto }
+            .editor-frame { position: relative }
+            .editor[contenteditable="true"] { resize: vertical }
+            .editor-resize-edge { position: absolute; bottom: 0; left: 2px; right: 17px; height: 8px;
+              border: 0; border-bottom: 2px solid #b5bdd0; background: transparent; padding: 0;
+              border-radius: 0; cursor: ns-resize; touch-action: none }
+            .editor-resize-edge:hover, .editor-resize-edge:focus-visible { background: #e8e6f6; border-color: #5f50a8 }
+            .editor[contenteditable="false"] + .editor-resize-edge { display: none }
+            .editor:focus { outline: 2px solid #5f50a8 }
+            .editor[contenteditable="false"] { border-color: transparent; border-radius: 0 }
+            .editor table { border-collapse: collapse; max-width: 100% }
+            .editor td, #document th { padding: 4px 8px }
+            .editor img { max-width: 100%; height: auto }
+            .editor[contenteditable="true"] img, .editor[contenteditable="false"] a[href] { cursor: pointer }
+            #crop-layer { position: absolute; inset: 0; overflow: hidden }
+            #crop-region { position: absolute; outline: 2px solid #5f50a8; box-shadow: 0 0 0 100vmax #242a3d90; pointer-events: auto; cursor: move; touch-action: none }
+            #crop-region .image-resize-handle { width: 22px; height: 22px }
+            #image-selection[data-cropping] > .image-resize-handle { display: none }
+            #image-menu { position: fixed; z-index: 2; padding: 4px; border: 1px solid #b5bdd0;
+              max-height: 100vh; overflow: auto; border-radius: 8px; background: white; box-shadow: 0 4px 12px #242a3d30 }
+            #image-menu button:not([hidden]) { display: block; width: 100%; text-align: left; white-space: nowrap;
+              border: 0; border-radius: 4px }
+            #image-menu button:disabled:hover { background: white }
+            #image-menu { max-height: 100vh; overflow: auto }
+            #image-menu button[aria-expanded] { display: flex; justify-content: space-between; gap: 20px }
+            #image-menu button[aria-expanded]::after { content: '›' }
+            #image-menu button[aria-expanded="true"] { background: #e8e6f6 }
+            #image-menu .menu-section { position: fixed; padding: 4px; min-width: 130px;
+              max-width: 100vw; max-height: 100vh; overflow: auto; border: 1px solid #b5bdd0;
+              border-radius: 8px; background: white; box-shadow: 0 4px 12px #242a3d30 }
+            #font-menu label { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 3px 8px }
+            #font-menu select { max-width: 150px }
+            #image-selection { position: fixed; outline: 2px solid #5f50a8; pointer-events: none }
+            .image-resize-handle { position: absolute; width: 16px; height: 16px;
+              border: 2px solid white; border-radius: 3px; background: #5f50a8;
+              pointer-events: auto; touch-action: none }
+            .image-resize-handle[data-corner="nw"] { left: -7px; top: -7px; cursor: nwse-resize }
+            .image-resize-handle[data-corner="ne"] { right: -7px; top: -7px; cursor: nesw-resize }
+            .image-resize-handle[data-corner="sw"] { left: -7px; bottom: -7px; cursor: nesw-resize }
+            .image-resize-handle[data-corner="se"] { right: -7px; bottom: -7px; cursor: nwse-resize }
+            .toolbar { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: 8px;
+              padding: 10px 24px; border-bottom: 1px solid #dce0ea; background: #f2f4f8 }
+            button, select, input { font: inherit; color: #242a3d; background: white; border: 1px solid #b5bdd0;
+              border-radius: 6px; padding: 6px 10px; cursor: pointer }
+            button:hover { background: #e8e6f6 }
+            button:focus-visible { outline: 2px solid #5f50a8; outline-offset: 1px }
+            button:disabled { opacity: .5; cursor: default }
+            .format-field { display: inline-flex; align-items: center; gap: 6px; font-size: 14px }
+            .format-field input { width: 44px; height: 34px; padding: 3px }
+            h2 { font-size: 19px; margin: 18px 0 8px }
+            #status { min-height: 1.4em; color: #505970 }
+            #exam-navigation:not([hidden]) { display: flex; align-items: center; gap: 8px; flex-wrap: wrap }
+            #exam-navigation input { width: 90px }
+            #exam-title { margin-right: 8px }
+            body { background: #fdfcfe; color: #1b1051 }
+            header { background: linear-gradient(110deg,#382380,#2b196f) }
+            header small { display: block; color: #e4dcfb; font-size: 15px; font-weight: 400 }
+            #new-exam { background: #408e85; border-color: #36877e; color: white }
+            #add-question, #create-question { background: #38268d; border-color: #38268d; color: white }
+            #question-type-dialog { width: min(420px, 92vw); color: inherit;
+              border: 1px solid #e2ddeb; border-radius: 12px }
+            #question-type-dialog::backdrop { background: #242a3d80 }
+            #question-type-dialog h2 { margin-top: 0 }
+            #question-type-dialog label { display: block; margin: 12px 0 }
+            #answer-options label { display: flex; align-items: center; gap: 8px; margin: 6px 0 }
+            #answer-options input[type="text"] { flex: 1; min-width: 0; cursor: text }
+            #question-answers[data-preview] input[name="correct-answer"] { visibility: hidden }
+            #workspace { display: grid; grid-template-columns: minmax(220px, 25%) minmax(0, 1fr); gap: 16px; align-items: start }
+            #workspace:has(#explorer[hidden]) { grid-template-columns: minmax(0,1fr) }
+            .workspace-card { border: 1px solid #e2ddeb; border-radius: 12px; background: white; overflow: hidden }
+            .panel-heading { margin: 0; padding: 12px 14px; background: #e9e1f9 }
+            #explorer-search { margin: 10px; width: calc(100% - 20px) }
+            #exam-tree { max-height: 58vh; overflow: auto; padding: 0 8px 10px }
+            #exam-tree summary { cursor: pointer; padding: 5px }
+            .tree-question { display: block; width: 100%; text-align: left; background: transparent; border: 0; margin-top: 2px }
+            .tree-question[hidden] { display: none }
+            .tree-question[aria-current] { background: #e4d9fa; color: #1b1051; font-weight: 700 }
+            #explorer-details { margin-top: 12px }
+            #explorer-details dl { padding: 0 14px }
+            #explorer-details dt { color: #505970; font-size: 14px }
+            #explorer-details dd { margin: 0 0 10px; font-weight: 600; overflow-wrap: anywhere }
+            #choice-properties { padding: 0 14px 14px }
+            #choice-properties > label { display: grid; gap: 4px; margin: 8px 0 }
+            #choice-properties > label input, #choice-properties > label select { width: 100%; min-width: 0 }
+            #assign-objectives { margin-bottom: 8px }
+            #objective-options { max-height: 200px; overflow: auto }
+            #objective-options label { display: flex; gap: 6px; margin: 6px 0 }
+            #exam-content { min-width: 0; padding: 16px }
+            #exam-views { margin-bottom: 12px; display: flex; flex-wrap: wrap; gap: 6px }
+            #exam-views[hidden] { display: none }
+            #exam-views button[aria-pressed="true"] { background: #38268d; color: white }
+            #exam-properties label { display: grid; gap: 5px; margin: 10px 0 }
+            #exam-properties label:has(input[type="checkbox"]) { display: flex; align-items: center }
+            #exam-properties textarea { min-height: 100px; resize: vertical; padding: 8px; font: inherit }
+            #exam-sections table { width: 100%; border-collapse: collapse; margin-top: 12px }
+            #catalog-dialog { width: min(850px, 94vw); max-height: 90vh; color: inherit; border: 1px solid #e2ddeb; border-radius: 12px }
+            #catalog-dialog::backdrop { background: #242a3d80 }
+            #catalog-dialog h2 { margin-top: 0 }
+            #catalog-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .8fr); gap: 14px }
+            #catalog-tree { max-height: 52vh; overflow: auto; border: 1px solid #e2ddeb; border-radius: 9px; padding: 8px }
+            #catalog-tree button { display: block; text-align: left; width: 100%; border: 0; overflow-wrap: anywhere }
+            #catalog-tree button[aria-current] { background: #e4d9fa; font-weight: 700 }
+            #catalog-tree .objective-row { padding-left: 24px }
+            #catalog-fields label { display: grid; gap: 5px; margin-bottom: 8px }
+            #catalog-fields input, #catalog-fields textarea { width: 100%; min-width: 0; font: inherit }
+            #catalog-fields textarea { min-height: 72px }
+            .catalog-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px }
+            #save-catalog { background: #38268d; border-color: #38268d; color: white }
+            @media (max-width: 620px) { #catalog-layout { grid-template-columns: minmax(0, 1fr) } #catalog-tree { max-height: 26vh } }
+            #exam-sections th, #exam-sections td { text-align: left; padding: 8px; border-bottom: 1px solid #e2ddeb }
+            #exam-sections th { background: #e9e1f9 }
+            @media (max-width: 700px) {
+              #workspace { grid-template-columns: minmax(0,1fr) }
+              #exam-tree { max-height: 25vh }
+            }
+            #link-dialog { width: min(420px, 92vw); border: 1px solid #b5bdd0; border-radius: 8px; color: inherit }
+            #link-dialog::backdrop { background: #242a3d80 }
+            #link-dialog h2 { margin-top: 0 }
+            #link-dialog label { display: grid; gap: 4px; margin-bottom: 12px }
+            #link-dialog input { min-width: 0; cursor: text }
+            #link-error { color: #8b2432; min-height: 1.4em }
+          </style>
+        </head>
+        <body>
+          <header>CertExam Studio<small>Designer Beta</small></header>
+          <div class="toolbar" aria-label="Editor actions">
+            <button id="new-exam" type="button">+ New Exam</button>
+            <button id="open-exam" type="button">Open exam…</button>
+            <button id="add-question" type="button" hidden>+ Add Question</button>
+            <button id="save-exam-copy" type="button" hidden>Save exam copy…</button>
+            <button id="open" type="button">Open HTML…</button>
+            <button id="save" type="button">Save HTML…</button>
+            <button type="button" data-command="bold"><b>Bold</b></button>
+            <button type="button" data-command="italic"><i>Italic</i></button>
+            <button type="button" data-command="underline"><u>Underline</u></button>
+            <button type="button" id="insert-link" title="Insert or edit link (Ctrl+K)" aria-keyshortcuts="Control+K Meta+K">
+              <span aria-hidden="true">🔗</span> Link
+            </button>
+            <label class="format-field">Font
+              <select data-format="fontName">
+                <option value="">Choose font</option>
+                <option value="sans-serif">Sans serif</option>
+                <option value="serif">Serif</option>
+                <option value="monospace">Monospace</option>
+                <option value="Arial, sans-serif">Arial</option>
+                <option value="Georgia, serif">Georgia</option>
+                <option value="Consolas, monospace">Consolas</option>
+              </select>
+            </label>
+            <label class="format-field">Size
+              <select data-format="fontSize">
+                <option value="">Choose size</option>
+                <option value="1">10 px</option><option value="2">13 px</option>
+                <option value="3">16 px</option><option value="4">18 px</option>
+                <option value="5">24 px</option><option value="6">32 px</option><option value="7">48 px</option>
+              </select>
+            </label>
+            <label class="format-field">Text color <input type="color" data-format="foreColor" value="#242a3d"><span id="color-state" aria-live="polite"></span></label>
+            <button id="preview" type="button" aria-pressed="false">Student preview</button>
+          </div>
+          <main id="workspace">
+            <aside id="explorer" hidden>
+              <section class="workspace-card">
+                <h2 class="panel-heading">Exam Explorer</h2>
+                <input id="explorer-search" type="search" placeholder="Find a question" aria-label="Find a question by name or number">
+                <div id="exam-tree"></div>
+              </section>
+              <section id="explorer-details" class="workspace-card">
+                <h2 class="panel-heading">Properties</h2>
+                <dl id="exam-summary">
+                  <dt>Type</dt><dd id="summary-exam-type">Standard Exam</dd>
+                  <dt>Exam name</dt><dd id="summary-exam-name"></dd>
+                  <dt>Questions</dt><dd id="summary-question-count"></dd>
+                  <dt>Exam objectives</dt><dd id="summary-objective-count"></dd>
+                  <dt>Exam template</dt><dd id="summary-exam-template"></dd>
+                </dl>
+                <dl id="question-summary" hidden>
+                  <dt>Question</dt><dd id="summary-question-name"></dd>
+                  <dt>Answer type</dt><dd id="summary-answer-type"></dd>
+                  <dt>Practice set</dt><dd id="summary-practice-set"></dd>
+                  <dt>Exam objectives</dt><dd id="summary-question-objectives"></dd>
+                  <dt>Context</dt><dd id="summary-question-context"></dd>
+                </dl>
+                <div id="choice-properties" hidden>
+                  <label>Answer type
+                    <select id="question-answer-type">
+                      <option value="single">Multiple Choice (Single Answer)</option>
+                      <option value="multiple">Multiple Select (Multiple Answers)</option>
+                    </select>
+                  </label>
+                  <label>Complexity (1–10) <input id="question-complexity" type="number" min="1" max="10" step="1" required></label>
+                  <label>Last choice letter <input id="last-choice-letter" maxlength="1"></label>
+                  <label>Number of choices <select id="question-choice-count"></select></label>
+                  <details id="assign-objectives">
+                    <summary>Assign exam objectives…</summary>
+                    <div id="objective-options"></div>
+                  </details>
+                  <button type="button" id="manage-question-catalog">Manage sections and objectives…</button>
+                </div>
+              </section>
+            </aside>
+            <section id="exam-content" class="workspace-card">
+              <nav id="exam-views" aria-label="Exam views" hidden>
+                <button type="button" data-view="question-view">Question</button>
+                <button type="button" data-view="exam-properties">Properties</button>
+                <button type="button" data-view="exam-sections">Sections</button>
+              </nav>
+              <section id="exam-properties" hidden>
+                <h2>Exam Properties</h2>
+                <label>Exam name <input data-property="Name"></label>
+                <label>Exam template
+                  <select id="exam-template" data-property="ExamTemplate">
+                    <option value="automatic" selected>Automatic</option>
+                    <option value="general">General certification</option>
+                    <option value="comptia">CompTIA</option>
+                    <option value="microsoft">Microsoft</option>
+                  </select>
+                </label>
+                <label>Title <input data-property="Title"></label>
+                <label>Exam number <input data-property="Number"></label>
+                <label>File version <input data-property="Version"></label>
+                <label>Passing score <input data-property="PassingScore" type="number" min="1" max="1000"></label>
+                <label>Time limit (minutes) <input data-property="TimeLimit" type="number" min="1" max="1440"></label>
+                <label><input data-property="ShowDescription" type="checkbox"> Show description before the exam</label>
+                <label>Description <textarea data-property="Description"></textarea></label>
+              </section>
+              <section id="exam-sections" hidden>
+                <h2>Sections</h2>
+                <button type="button" id="manage-catalog">Manage sections and objectives…</button>
+                <table><thead><tr><th scope="col">Name</th><th scope="col">Questions</th></tr></thead><tbody></tbody></table>
+              </section>
+              <section id="question-view">
+            <form id="exam-navigation" hidden>
+              <strong id="exam-title"></strong>
+              <label for="exam-number">Question</label>
+              <input id="exam-number" type="number" min="1" step="1" required>
+              <span id="exam-count"></span>
+              <button type="submit">Go</button>
+            </form>
+            <p id="instructions">Type or paste formatted content, including editable Word tables, into either section.</p>
+            <h2 id="question-heading">Question</h2>
+            <div class="editor-frame">
+              <div id="document" class="editor" contenteditable="true" role="textbox" aria-multiline="true"
+                aria-labelledby="question-heading" aria-describedby="instructions"></div>
+              <button type="button" class="editor-resize-edge" aria-label="Resize Question height"></button>
+            </div>
+            <section id="question-answers" hidden>
+              <h2>Answer choices</h2>
+              <p id="answer-instructions"></p>
+              <div id="answer-options"></div>
+              <button type="button" id="add-choice">+ Add choice</button>
+            </section>
+            <h2 id="explanation-heading">Explanation</h2>
+            <div class="editor-frame">
+              <div id="explanation" class="editor" contenteditable="true" role="textbox" aria-multiline="true"
+                aria-labelledby="explanation-heading"></div>
+              <button type="button" class="editor-resize-edge" aria-label="Resize Explanation height"></button>
+            </div>
+              </section>
+              <p id="status" role="status"></p>
+            </section>
+          </main>
+          <div id="image-selection" hidden aria-hidden="true">
+            <span class="image-resize-handle" data-corner="nw"></span>
+            <span class="image-resize-handle" data-corner="ne"></span>
+            <span class="image-resize-handle" data-corner="sw"></span>
+            <span class="image-resize-handle" data-corner="se"></span>
+            <div id="crop-layer" hidden>
+              <div id="crop-region">
+                <span class="image-resize-handle" data-corner="nw"></span>
+                <span class="image-resize-handle" data-corner="ne"></span>
+                <span class="image-resize-handle" data-corner="sw"></span>
+                <span class="image-resize-handle" data-corner="se"></span>
+              </div>
+            </div>
+          </div>
+          <div id="image-menu" aria-label="Editor context menu" hidden>
+            <button type="button" data-edit="cut">Cut</button>
+            <button type="button" data-edit="copy">Copy</button>
+            <button type="button" data-edit="paste">Paste</button>
+            <button type="button" data-edit="paste-plain">Paste as plain text</button>
+            <button type="button" data-edit="delete">Delete</button>
+            <button type="button" data-edit="selectAll">Select all</button>
+            <hr>
+            <button type="button" id="open-font-menu" aria-expanded="false" aria-controls="font-menu">Font</button>
+            <div id="font-menu" class="menu-section" hidden>
+              <button type="button" data-menu-format="bold">Bold</button>
+              <button type="button" data-menu-format="italic">Italic</button>
+              <button type="button" data-menu-format="underline">Underline</button>
+              <label>Family <select data-menu-format="fontName" aria-label="Font family"></select></label>
+              <label>Size <select data-menu-format="fontSize" aria-label="Font size"></select></label>
+              <label>Text color <input type="color" data-menu-format="foreColor"></label>
+            </div>
+            <button type="button" id="open-image-menu" data-mnemonic="i" aria-keyshortcuts="Alt+I" aria-expanded="false" aria-controls="image-actions"><span><u>I</u>mage</span></button>
+            <div id="image-actions" class="menu-section" hidden>
+              <button type="button" id="context-crop" data-mnemonic="c" aria-keyshortcuts="Alt+C Control+Alt+C Meta+Alt+C"><u>C</u>rop image</button>
+              <button type="button" id="undo-crop" data-mnemonic="u" aria-keyshortcuts="Alt+U Control+Alt+Z Meta+Alt+Z"><u>U</u>ndo crop</button>
+              <button type="button" id="redo-crop" data-mnemonic="r" aria-keyshortcuts="Alt+R Control+Alt+Y Meta+Alt+Y"><u>R</u>edo crop</button>
+              <button type="button" id="apply-crop" data-mnemonic="a" aria-keyshortcuts="Alt+A Enter" title="Alt+A or Enter" hidden><u>A</u>pply crop</button>
+              <button type="button" id="cancel-crop" data-mnemonic="c" aria-keyshortcuts="Alt+C Escape" title="Alt+C or Esc" hidden><u>C</u>ancel crop</button>
+            </div>
+          </div>
+          <dialog id="link-dialog" aria-labelledby="link-heading">
+            <h2 id="link-heading">Insert link</h2>
+            <form id="link-form">
+              <label>Display text <input id="link-text" type="text"></label>
+              <label>Web address <input id="link-url" type="text" inputmode="url" placeholder="https://example.com" required></label>
+              <p id="link-error" role="status"></p>
+              <button type="button" id="cancel-link">Cancel</button>
+              <button type="submit">Apply link</button>
+            </form>
+          </dialog>
+          <dialog id="question-type-dialog" aria-labelledby="question-type-heading">
+            <h2 id="question-type-heading">Choose a question type</h2>
+            <form id="question-type-form">
+              <label><input type="radio" name="question-type" value="single" checked> Multiple Choice (Single Select)</label>
+              <label><input type="radio" name="question-type" value="multiple"> Multiple Choice (Multiple Select)</label>
+              <button type="button" id="cancel-question-type">Cancel</button>
+              <button type="submit" id="create-question">Create Question</button>
+            </form>
+          </dialog>
+          <dialog id="catalog-dialog" aria-labelledby="catalog-heading">
+            <h2 id="catalog-heading">Manage Exam Sections and Objectives</h2>
+            <div id="catalog-layout">
+              <div id="catalog-tree" aria-label="Sections and objectives"></div>
+              <div id="catalog-fields">
+                <label>Section / domain <input id="catalog-section"></label>
+                <div class="catalog-actions">
+                  <button type="button" id="add-section">Add section</button>
+                  <button type="button" id="rename-section">Rename section</button>
+                </div>
+                <hr>
+                <label>Objective code <input id="catalog-code" placeholder="1.2"></label>
+                <label>Objective description <textarea id="catalog-description"></textarea></label>
+                <div class="catalog-actions">
+                  <button type="button" id="add-objective">Add objective</button>
+                  <button type="button" id="update-objective">Update selected</button>
+                  <button type="button" id="delete-objective">Delete selected</button>
+                </div>
+              </div>
+            </div>
+            <p id="catalog-status" role="status"></p>
+            <div class="catalog-actions">
+              <button type="button" id="save-catalog">Save catalog</button>
+              <button type="button" id="cancel-catalog">Cancel</button>
+            </div>
+          </dialog>
+          <script>
+            const editor = document.getElementById('document');
+            const explanation = document.getElementById('explanation');
+            const editors = [editor, explanation];
+            const status = document.getElementById('status');
+            const previewButton = document.getElementById('preview');
+            const formatting = Array.from(document.querySelectorAll('[data-command]'));
+            const formatFields = Array.from(document.querySelectorAll('[data-format]'));
+            let focused = editor;
+            let selectionRange = null;
+            let dirty = false;
+            let preview = false;
+            const imageSelection = document.getElementById('image-selection');
+            let selectedImage = null;
+            let resizeDrag = null;
+
+            function positionImageSelection() {
+              imageSelection.hidden = !selectedImage?.isConnected;
+              if (imageSelection.hidden) return;
+              const bounds = selectedImage.getBoundingClientRect();
+              imageSelection.style.left = bounds.left + 'px';
+              imageSelection.style.top = bounds.top + 'px';
+              imageSelection.style.width = bounds.width + 'px';
+              imageSelection.style.height = bounds.height + 'px';
+            }
+
+            const imageObserver = new ResizeObserver(positionImageSelection);
+            const fieldObserver = new ResizeObserver(positionImageSelection);
+            for (const field of editors) {
+              fieldObserver.observe(field);
+              const edge = field.nextElementSibling;
+              let drag = null;
+              const resizeField = height => {
+                const minimum = parseFloat(getComputedStyle(field).minHeight);
+                field.style.height = Math.max(minimum, height) + 'px';
+              };
+              edge.addEventListener('pointerdown', event => {
+                if (event.button !== 0) return;
+                event.preventDefault();
+                drag = {pointerId: event.pointerId, y: event.clientY, height: field.offsetHeight};
+                edge.setPointerCapture(event.pointerId);
+              });
+              edge.addEventListener('pointermove', event => {
+                if (drag?.pointerId === event.pointerId) resizeField(drag.height + event.clientY - drag.y);
+              });
+              edge.addEventListener('lostpointercapture', () => { drag = null; });
+              edge.addEventListener('keydown', event => {
+                if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+                event.preventDefault();
+                resizeField(field.offsetHeight + (event.key === 'ArrowDown' ? 24 : -24));
+              });
+            }
+
+            function selectImage(image) {
+              if (image !== selectedImage) {
+                imageMenu.hidden = true;
+                finishCrop();
+              }
+              imageObserver.disconnect();
+              selectedImage = image;
+              if (image) {
+                imageObserver.observe(image);
+              }
+              positionImageSelection();
+            }
+
+            function setImageWidth(width) {
+              selectedImage.style.removeProperty('width');
+              selectedImage.style.removeProperty('height');
+              selectedImage.removeAttribute('height');
+              selectedImage.width = width;
+              dirty = true;
+              positionImageSelection();
+            }
+
+            const cropLayer = document.getElementById('crop-layer');
+            const cropRegion = document.getElementById('crop-region');
+            const applyCrop = document.getElementById('apply-crop');
+            const cancelCrop = document.getElementById('cancel-crop');
+            const imageMenu = document.getElementById('image-menu');
+            const contextCrop = document.getElementById('context-crop');
+            const undoCrop = document.getElementById('undo-crop');
+            const redoCrop = document.getElementById('redo-crop');
+            const cropHistory = new WeakMap();
+            const shortcutPrefix = /Mac/.test(navigator.platform) ? '⌘+Option+' : 'Ctrl+Alt+';
+            contextCrop.title = 'Alt+C in menu, or ' + shortcutPrefix + 'C';
+            undoCrop.title = 'Alt+U in menu, or ' + shortcutPrefix + 'Z';
+            redoCrop.title = 'Alt+R in menu, or ' + shortcutPrefix + 'Y';
+            let margins = null;
+
+            function updateCropPreview() {
+              cropRegion.style.inset = margins.map(value => value + '%').join(' ');
+              applyCrop.disabled = margins.every(value => value === 0);
+            }
+
+            function finishCrop() {
+              if (!margins) return;
+              margins = null;
+              imageMenu.hidden = true;
+              cropDrag = null;
+              cropLayer.hidden = true;
+              imageSelection.removeAttribute('data-cropping');
+            }
+
+            function startCrop() {
+              imageMenu.hidden = true;
+              if (preview || !selectedImage?.naturalWidth) return;
+              margins = [0, 0, 0, 0];
+              imageSelection.setAttribute('data-cropping', '');
+              cropLayer.hidden = false;
+              updateCropPreview();
+              positionImageSelection();
+            }
+
+            contextCrop.onclick = startCrop;
+            function imageCropState(image) {
+              return Object.fromEntries(['src', 'style', 'width', 'height'].map(name =>
+                [name, image.getAttribute(name)]));
+            }
+
+            function stepCropHistory(redo) {
+              if (preview || margins || !selectedImage?.isConnected) return false;
+              const history = cropHistory.get(selectedImage);
+              const from = redo ? history?.redo : history?.undo;
+              const state = from?.pop();
+              if (!state) return false;
+              const to = redo ? history.undo : history.redo;
+              to.push(imageCropState(selectedImage));
+              imageMenu.hidden = true;
+              for (const [name, value] of Object.entries(state)) {
+                if (value === null) selectedImage.removeAttribute(name);
+                else selectedImage.setAttribute(name, value);
+              }
+              selectImage(selectedImage);
+              dirty = true;
+              status.textContent = redo ? 'Crop redone.' : 'Crop undone.';
+              return true;
+            }
+            undoCrop.onclick = () => stepCropHistory(false);
+            redoCrop.onclick = () => stepCropHistory(true);
+            cancelCrop.onclick = finishCrop;
+
+            const fontMenu = document.getElementById('font-menu');
+            const imageActions = document.getElementById('image-actions');
+            const openFontMenu = document.getElementById('open-font-menu');
+            const openImageMenu = document.getElementById('open-image-menu');
+            const editActions = [...imageMenu.querySelectorAll('[data-edit]')];
+            const fontActions = [...fontMenu.querySelectorAll('[data-menu-format]')];
+
+            function setMenuSection(button, section, expanded) {
+              button.setAttribute('aria-expanded', String(expanded));
+              section.hidden = !expanded;
+            }
+
+            function fitEditorMenu(x = parseFloat(imageMenu.style.left), y = parseFloat(imageMenu.style.top)) {
+              imageMenu.style.left = Math.max(0, Math.min(x, innerWidth - imageMenu.offsetWidth)) + 'px';
+              imageMenu.style.top = Math.max(0, Math.min(y, innerHeight - imageMenu.offsetHeight)) + 'px';
+            }
+
+            const menuSections = [[openFontMenu, fontMenu], [openImageMenu, imageActions]];
+
+            function positionMenuSection(button, section) {
+              const menu = imageMenu.getBoundingClientRect();
+              const row = button.getBoundingClientRect();
+              const width = section.offsetWidth;
+              const right = menu.right - 1;
+              const left = menu.left - width + 1;
+              const x = right + width <= innerWidth || left < 0 ? right : left;
+              section.style.left = Math.max(0, Math.min(x, innerWidth - width)) + 'px';
+              section.style.top = Math.max(0, Math.min(row.top, innerHeight - section.offsetHeight)) + 'px';
+            }
+
+            for (const [button, section] of menuSections) {
+              const openSection = () => {
+                if (button.disabled) return;
+                for (const [otherButton, otherSection] of menuSections) {
+                  setMenuSection(otherButton, otherSection, otherSection === section);
+                }
+                positionMenuSection(button, section);
+              };
+              button.onclick = openSection;
+              button.addEventListener('pointerenter', openSection);
+            }
+
+            window.addEventListener('resize', () => {
+              if (imageMenu.hidden) return;
+              fitEditorMenu();
+              for (const [button, section] of menuSections) {
+                if (!section.hidden) positionMenuSection(button, section);
+              }
+            });
+            imageMenu.addEventListener('scroll', () => {
+              for (const [button, section] of menuSections) {
+                if (!section.hidden) positionMenuSection(button, section);
+              }
+            });
+
+            function prepareMenuSelection(field, event, image) {
+              const selection = window.getSelection();
+              const current = selection.rangeCount ? selection.getRangeAt(0) : null;
+              const caret = document.caretRangeFromPoint?.(event.clientX, event.clientY);
+              let range = current && field.contains(current.startContainer) && field.contains(current.endContainer)
+                ? current.cloneRange() : null;
+              if (image && !margins) {
+                range = document.createRange();
+                range.selectNode(image);
+              } else if (!margins && caret && field.contains(caret.startContainer) &&
+                  (!range || range.collapsed || !range.isPointInRange(caret.startContainer, caret.startOffset))) {
+                range = caret;
+              }
+
+              focused = field;
+              if (!range) {
+                range = document.createRange();
+                range.selectNodeContents(field);
+                range.collapse(false);
+              }
+              selectionRange = range;
+            }
+
+            function restoreMenuSelection() {
+              const range = selectionRange;
+              focused.focus({preventScroll: true});
+              const selection = window.getSelection();
+              selection.removeAllRanges();
+              if (range) selection.addRange(range);
+            }
+
+            for (const action of editActions) {
+              action.onclick = () => {
+                const command = action.dataset.edit;
+                imageMenu.hidden = true;
+                restoreMenuSelection();
+                if (command === 'paste' || command === 'paste-plain') {
+                  window.location.href = 'https://certexam.invalid/' + command;
+                } else {
+                  document.execCommand(command);
+                }
+              };
+            }
+
+            window.pasteEditorText = text => document.execCommand('insertText', false, text);
+
+            for (const control of fontActions) {
+              const command = control.dataset.menuFormat;
+              if (control.tagName === 'BUTTON') {
+                control.onclick = () => {
+                  imageMenu.hidden = true;
+                  applyFormatting(command);
+                };
+              } else {
+                control.onchange = () => {
+                  if (!control.value) return;
+                  imageMenu.hidden = true;
+                  applyFormatting(command, control.value);
+                };
+              }
+            }
+
+            document.addEventListener('contextmenu', event => {
+              const image = imageSelection.contains(event.target) ? selectedImage : event.target.closest('.editor img');
+              const field = image?.closest('.editor') || event.target.closest('.editor');
+              if (preview || !field) return;
+              event.preventDefault();
+              selectImage(image?.naturalWidth ? image : null);
+              prepareMenuSelection(field, event, image);
+
+              const cropping = margins !== null;
+              contextCrop.hidden = undoCrop.hidden = redoCrop.hidden = cropping;
+              applyCrop.hidden = cancelCrop.hidden = !cropping;
+              const history = cropHistory.get(image);
+              undoCrop.disabled = !history?.undo.length;
+              redoCrop.disabled = !history?.redo.length;
+              openImageMenu.disabled = !selectedImage;
+              openFontMenu.disabled = cropping;
+              for (const action of editActions) {
+                action.disabled = cropping || (['cut', 'copy', 'delete'].includes(action.dataset.edit) && selectionRange.collapsed);
+              }
+              setMenuSection(openFontMenu, fontMenu, false);
+              setMenuSection(openImageMenu, imageActions, cropping);
+              updateToolbar(selectionRange);
+              for (const control of fontActions) {
+                if (control.tagName === 'BUTTON') continue;
+                const toolbarControl = document.querySelector('[data-format="' + control.dataset.menuFormat + '"]');
+                if (control.tagName === 'SELECT') {
+                  control.replaceChildren(...Array.from(toolbarControl.options, option => option.cloneNode(true)));
+                  control.selectedIndex = toolbarControl.selectedIndex;
+                } else {
+                  control.value = toolbarControl.value;
+                }
+              }
+              imageMenu.hidden = false;
+              fitEditorMenu(event.clientX, event.clientY);
+              if (cropping) positionMenuSection(openImageMenu, imageActions);
+              const firstAction = cropping ? (applyCrop.disabled ? cancelCrop : applyCrop)
+                : openImageMenu.disabled ? editActions.find(action => !action.disabled) : openImageMenu;
+              firstAction?.focus({preventScroll: true});
+            });
+
+            document.addEventListener('keydown', event => {
+              if (!imageMenu.hidden && !event.target.closest?.('select, input') && !event.isComposing &&
+                  !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+                const actions = [...imageMenu.querySelectorAll('button:not([hidden]):not(:disabled)')]
+                  .filter(button => button.getClientRects().length);
+                if (event.altKey) {
+                  const action = actions.find(button => button.dataset.mnemonic === event.key.toLowerCase());
+                  if (action) {
+                    event.preventDefault();
+                    if (!event.repeat) action.click();
+                    return;
+                  }
+                } else if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+                  const active = document.activeElement;
+                  const entry = menuSections.find(([button, section]) => button === active || section.contains(active));
+                  if (entry && !entry[0].disabled) {
+                    const [button, section] = entry;
+                    if (event.key === 'ArrowRight') {
+                      button.click();
+                      section.querySelector('button:not([hidden]):not(:disabled)')?.focus({preventScroll: true});
+                    } else if (!section.hidden) {
+                      setMenuSection(button, section, false);
+                      button.focus({preventScroll: true});
+                    }
+                    event.preventDefault();
+                    return;
+                  }
+                } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                  const index = actions.indexOf(document.activeElement);
+                  const next = event.key === 'ArrowDown' ? index + 1 : index < 0 ? actions.length - 1 : index - 1;
+                  actions[(next + actions.length) % actions.length]?.focus({preventScroll: true});
+                  event.preventDefault();
+                  return;
+                }
+              }
+              if (!event.repeat && event.altKey && (event.ctrlKey || event.metaKey) &&
+                  !event.shiftKey && !event.getModifierState('AltGraph') && selectedImage?.isConnected && !preview) {
+                if (event.code === 'KeyC' && !margins && selectedImage.naturalWidth) {
+                  event.preventDefault();
+                  startCrop();
+                  return;
+                }
+                if ((event.code === 'KeyZ' || event.code === 'KeyY') && stepCropHistory(event.code === 'KeyY')) {
+                  event.preventDefault();
+                  return;
+                }
+              }
+              if (margins && event.key === 'Enter' && !event.isComposing &&
+                  !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey &&
+                  !event.target.closest('button:not(#apply-crop)')) {
+                event.preventDefault();
+                if (!event.repeat && !applyCrop.disabled) applyCrop.click();
+                return;
+              }
+              if (event.key !== 'Escape') return;
+              if (!imageMenu.hidden) imageMenu.hidden = true;
+              else if (margins) finishCrop();
+              else return;
+              event.preventDefault();
+            });
+            let cropDrag = null;
+            cropRegion.addEventListener('pointerdown', event => {
+              const handle = event.target.closest('.image-resize-handle');
+              if (event.button !== 0 || !margins || !selectedImage?.isConnected) return;
+              const bounds = selectedImage.getBoundingClientRect();
+              if (!bounds.width || !bounds.height) return;
+              event.preventDefault();
+              const corner = handle?.dataset.corner;
+              cropDrag = {
+                pointerId: event.pointerId,
+                startX: event.clientX,
+                startY: event.clientY,
+                width: bounds.width,
+                height: bounds.height,
+                initialMargins: [...margins],
+                corner
+              };
+              (handle || cropRegion).setPointerCapture(event.pointerId);
+            });
+
+            cropRegion.addEventListener('pointermove', event => {
+              if (!cropDrag || cropDrag.pointerId !== event.pointerId) return;
+              const {startX, startY, width, height, initialMargins, corner} = cropDrag;
+              const dx = (event.clientX - startX) * 100 / width;
+              const dy = (event.clientY - startY) * 100 / height;
+              const setMargin = (index, opposite, delta) => {
+                const maximum = 99 - initialMargins[opposite];
+                margins[index] = Math.max(0, Math.min(maximum, initialMargins[index] + delta));
+              };
+              if (corner) {
+                const top = corner.startsWith('n');
+                const left = corner.endsWith('w');
+                setMargin(top ? 0 : 2, top ? 2 : 0, top ? dy : -dy);
+                setMargin(left ? 3 : 1, left ? 1 : 3, left ? dx : -dx);
+              } else {
+                const [top, right, bottom, left] = initialMargins;
+                const x = Math.max(-left, Math.min(right, dx));
+                const y = Math.max(-top, Math.min(bottom, dy));
+                margins = [top + y, right - x, bottom - y, left + x];
+              }
+              updateCropPreview();
+            });
+
+            cropRegion.addEventListener('lostpointercapture', () => { cropDrag = null; });
+            applyCrop.addEventListener('click', () => {
+              if (!margins || !selectedImage?.isConnected || applyCrop.disabled) return;
+              const [top, right, bottom, left] = margins;
+              const image = selectedImage;
+              const x = Math.floor(image.naturalWidth * left / 100);
+              const y = Math.floor(image.naturalHeight * top / 100);
+              const width = Math.max(1, Math.ceil(image.naturalWidth * (1 - right / 100)) - x);
+              const height = Math.max(1, Math.ceil(image.naturalHeight * (1 - bottom / 100)) - y);
+              const displayWidth = Math.max(1, Math.round(image.getBoundingClientRect().width * width / image.naturalWidth));
+              try {
+                const canvas = document.createElement('canvas');
+                canvas.width = width;
+                canvas.height = height;
+                canvas.getContext('2d').drawImage(image, x, y, width, height, 0, 0, width, height);
+                const result = canvas.toDataURL('image/png');
+                if (!result.startsWith('data:image/png;base64,') || result.length > 4 * 1024 * 1024) {
+                  status.textContent = 'The cropped image could not fit in the draft.';
+                  return;
+                }
+                const history = cropHistory.get(image) ?? {undo: [], redo: []};
+                history.undo.push(imageCropState(image));
+                history.redo.length = 0;
+                cropHistory.set(image, history);
+                imageMenu.hidden = true;
+                image.src = result;
+                setImageWidth(displayWidth);
+                finishCrop();
+                status.textContent = 'Image cropped.';
+              } catch {
+                status.textContent = 'This image could not be cropped.';
+              }
+            });
+
+            imageSelection.addEventListener('pointerdown', event => {
+              if (event.button !== 0 || margins || !selectedImage?.isConnected) return;
+              const handle = event.target.closest('.image-resize-handle');
+              if (!handle) return;
+              event.preventDefault();
+              const field = selectedImage.closest('.editor');
+              const style = getComputedStyle(field);
+              resizeDrag = {
+                pointerId: event.pointerId,
+                startX: event.clientX,
+                direction: handle.dataset.corner.endsWith('w') ? -1 : 1,
+                width: selectedImage.getBoundingClientRect().width,
+                maximum: Math.floor(field.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight))
+              };
+              handle.setPointerCapture(event.pointerId);
+            });
+            imageSelection.addEventListener('pointermove', event => {
+              if (resizeDrag?.pointerId !== event.pointerId || !selectedImage?.isConnected) return;
+              const width = Math.round(resizeDrag.width + (event.clientX - resizeDrag.startX) * resizeDrag.direction);
+              setImageWidth(Math.max(1, Math.min(resizeDrag.maximum, width)));
+            });
+            imageSelection.addEventListener('lostpointercapture', () => { resizeDrag = null; });
+
+            window.addEventListener('resize', positionImageSelection);
+            document.addEventListener('scroll', positionImageSelection, true);
+            document.addEventListener('click', event => {
+              if (imageMenu.contains(event.target)) return;
+              imageMenu.hidden = true;
+              if (imageSelection.contains(event.target)) return;
+              if (margins && selectedImage === event.target) return;
+              const image = event.target.closest('.editor img');
+              selectImage(!preview && image ? image : null);
+            });
+
+            document.getElementById('open').onclick = () => {
+              if (canReplaceDraft()) window.location.href = 'https://certexam.invalid/open';
+            };
+            document.getElementById('save').onclick = () => { window.location.href = 'https://certexam.invalid/save'; };
+            previewButton.onclick = () => window.togglePreview();
+            const fontField = document.querySelector('[data-format="fontName"]');
+            const sizeField = document.querySelector('[data-format="fontSize"]');
+            const colorField = document.querySelector('[data-format="foreColor"]');
+            const colorState = document.getElementById('color-state');
+            const fontSizes = [10, 13, 16, 18, 24, 32, 48];
+
+            function showField(field, label, supportedValue) {
+              field.querySelector('[data-current]')?.remove();
+              if (supportedValue) {
+                field.value = supportedValue;
+                return;
+              }
+              const option = new Option(label, '');
+              option.dataset.current = 'true';
+              option.disabled = true;
+              field.add(option, 0);
+              option.selected = true;
+            }
+
+            function updateToolbar(range) {
+              const elements = [];
+              if (!range.collapsed) {
+                const walker = document.createTreeWalker(focused, NodeFilter.SHOW_TEXT);
+                let text;
+                while ((text = walker.nextNode())) {
+                  if (!text.data.trim() || !range.intersectsNode(text) ||
+                      (text === range.startContainer && range.startOffset === text.length) ||
+                      (text === range.endContainer && range.endOffset === 0)) continue;
+                  elements.push(text.parentElement);
+                }
+              }
+              if (!elements.length) {
+                const node = range.startContainer;
+                elements.push(node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement);
+              }
+              const computed = elements.map(element => getComputedStyle(element));
+              const common = property => computed.every(style => style[property] === computed[0][property])
+                ? computed[0][property] : null;
+              const family = common('fontFamily');
+              const firstFamily = value => value.split(',')[0].trim().replace(/^["']|["']$/g, '');
+              const font = family && Array.from(fontField.options).find(option => option.value &&
+                firstFamily(option.value).toLowerCase() === firstFamily(family).toLowerCase());
+              showField(fontField, family ? firstFamily(family) : 'Mixed fonts', font?.value);
+              const size = common('fontSize');
+              const sizeIndex = size ? fontSizes.indexOf(parseFloat(size)) : -1;
+              showField(sizeField, size || 'Mixed sizes', sizeIndex >= 0 ? String(sizeIndex + 1) : null);
+              const color = common('color');
+              const rgb = color?.match(/^rgb\(\s*(\d+),\s*(\d+),\s*(\d+)\s*\)$/);
+              if (rgb) colorField.value = '#' + rgb.slice(1).map(x => Number(x).toString(16).padStart(2,'0')).join('');
+              colorState.textContent = color ? '' : 'Mixed';
+              colorField.title = color || 'Mixed text colors';
+            }
+
+            function rememberSelection() {
+              if (!imageMenu.hidden) return;
+              const selection = window.getSelection();
+              if (!selection || selection.rangeCount === 0) return;
+              const range = selection.getRangeAt(0);
+              if (focused.contains(range.startContainer) && focused.contains(range.endContainer)) {
+                selectionRange = range.cloneRange();
+                updateToolbar(range);
+              }
+            }
+
+            function applyFormatting(command, value = null) {
+              if (preview) return;
+              const range = selectionRange;
+              focused.focus();
+              if (range && focused.contains(range.startContainer) && focused.contains(range.endContainer)) {
+                const selection = window.getSelection();
+                selection.removeAllRanges();
+                selection.addRange(range);
+              }
+              document.execCommand('styleWithCSS', false, true);
+              if (document.execCommand(command, false, value)) dirty = true;
+              rememberSelection();
+            }
+
+            const linkButton = document.getElementById('insert-link');
+            const linkDialog = document.getElementById('link-dialog');
+            const linkForm = document.getElementById('link-form');
+            const linkText = document.getElementById('link-text');
+            const linkAddress = document.getElementById('link-url');
+            const linkError = document.getElementById('link-error');
+            let linkRange = null;
+            let existingLink = null;
+
+            function webAddress(value) {
+              try {
+                const url = new URL(value.trim());
+                return ['http:', 'https:'].includes(url.protocol) ? url.href : null;
+              } catch {
+                return null;
+              }
+            }
+
+            function openLinkInBrowser(href) {
+              window.location.href = 'https://certexam.invalid/open-link?url=' + encodeURIComponent(href);
+            }
+
+            function openLinkDialog() {
+              if (preview || linkDialog.open) return;
+              rememberSelection();
+              linkRange = selectionRange?.cloneRange() || document.createRange();
+              if (!focused.contains(linkRange.startContainer) || !focused.contains(linkRange.endContainer)) {
+                linkRange.selectNodeContents(focused);
+                linkRange.collapse(false);
+              }
+              const container = linkRange.commonAncestorContainer;
+              existingLink = (container.nodeType === Node.ELEMENT_NODE ? container : container.parentElement)?.closest('a');
+              if (existingLink && !focused.contains(existingLink)) existingLink = null;
+              document.getElementById('link-heading').textContent = existingLink ? 'Edit link' : 'Insert link';
+              linkText.value = existingLink?.textContent ?? linkRange.toString();
+              linkAddress.value = existingLink?.getAttribute('href') || '';
+              linkError.textContent = '';
+              linkDialog.showModal();
+              linkAddress.focus();
+            }
+
+            linkButton.onmousedown = event => event.preventDefault();
+            linkButton.onclick = openLinkDialog;
+            document.getElementById('cancel-link').onclick = () => linkDialog.close();
+            linkForm.addEventListener('submit', event => {
+              event.preventDefault();
+              const href = webAddress(linkAddress.value);
+              if (!href) {
+                linkError.textContent = 'Enter a full address beginning with https:// or http://.';
+                linkAddress.focus();
+                return;
+              }
+
+              const label = linkText.value.trim() || href;
+              linkDialog.close();
+              focused.focus();
+              const selection = window.getSelection();
+              selection.removeAllRanges();
+              if (existingLink?.isConnected && label === existingLink.textContent) {
+                existingLink.setAttribute('href', href);
+                selection.addRange(linkRange);
+                dirty = true;
+                return;
+              }
+              if (existingLink?.isConnected) linkRange.selectNode(existingLink);
+              selection.addRange(linkRange);
+
+              if (!linkRange.collapsed && label === linkRange.toString() && !existingLink) {
+                if (document.execCommand('createLink', false, href)) dirty = true;
+              } else {
+                const link = document.createElement('a');
+                link.href = href;
+                link.textContent = label;
+                if (document.execCommand('insertHTML', false, link.outerHTML)) dirty = true;
+              }
+              rememberSelection();
+            });
+            for (const field of editors) {
+              field.addEventListener('keydown', event => {
+                if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.code === 'KeyK') {
+                  event.preventDefault();
+                  openLinkDialog();
+                }
+              });
+            }
+
+            document.addEventListener('selectionchange', rememberSelection);
+            for (const button of formatting) {
+              button.onmousedown = event => event.preventDefault();
+              button.onclick = () => applyFormatting(button.dataset.command);
+            }
+            for (const field of formatFields) {
+              field.addEventListener('pointerdown', rememberSelection);
+              field.addEventListener('change', () => {
+                if (field.value) applyFormatting(field.dataset.format, field.value);
+              });
+            }
+            window.documentSaved = () => { dirty = false; status.textContent = 'Draft saved.'; };
+            function cleanMarkup(html) {
+              const source = new DOMParser().parseFromString(html, 'text/html');
+              const allowed = new Set(['DIV','SECTION','P','SPAN','BR','TABLE','THEAD','TBODY','TFOOT','TR','TH','TD','COLGROUP','COL',
+                'STRONG','B','FONT','EM','I','U','S','SUB','SUP','UL','OL','LI','IMG','A','H1','H2','H3']);
+              const blocked = new Set(['SCRIPT','STYLE','IFRAME','OBJECT','EMBED','LINK','META','SVG','MATH']);
+              const styles = ['background-color','color','font-family','font-size','font-weight','font-style','text-decoration',
+                'text-align','vertical-align','white-space','width','height','padding','padding-top','padding-right',
+                'padding-bottom','padding-left','border','border-top','border-right','border-bottom','border-left',
+                'border-collapse','border-spacing','margin','margin-top','margin-bottom'];
+              const rules = [];
+              for (const style of source.querySelectorAll('style')) {
+                // Parse in an unattached stylesheet. Only allowlisted declarations reach the editor.
+                const css = new CSSStyleSheet();
+                css.replaceSync(style.textContent);
+                for (const rule of css.cssRules) {
+                  if (rule.type !== CSSRule.STYLE_RULE) continue;
+                  for (const selector of rule.selectorText.split(',')) {
+                    const specificity = [
+                      (selector.match(/#[\w-]+/g) || []).length,
+                      (selector.match(/[.\[][\w-]+/g) || []).length,
+                      (selector.match(/(?:^|[\s>+~])\w+/g) || []).length
+                    ];
+                    rules.push({selector, style: rule.style, specificity});
+                  }
+                }
+              }
+              rules.sort((a,b) => a.specificity[0]-b.specificity[0] ||
+                a.specificity[1]-b.specificity[1] || a.specificity[2]-b.specificity[2]);
+
+              function applyStyle(result, declaration) {
+                for (const property of styles) {
+                  const value = declaration.getPropertyValue(property);
+                  if (value && !/(?:url\s*\(|expression\s*\()/i.test(value))
+                    result.style.setProperty(property, value, declaration.getPropertyPriority(property));
+                }
+              }
+
+              function copy(node, parent) {
+                if (node.nodeType === Node.TEXT_NODE) { parent.append(document.createTextNode(node.data)); return; }
+                if (node.nodeType !== Node.ELEMENT_NODE || blocked.has(node.tagName)) return;
+                if (!allowed.has(node.tagName)) { Array.from(node.childNodes).forEach(child => copy(child,parent)); return; }
+                if (node.tagName === 'IMG' && !/^data:image\/(?:png|jpeg|gif|bmp);base64,/i.test(node.getAttribute('src') || '')) return;
+                const result = document.createElement(node.tagName);
+                for (const rule of rules) {
+                  if (node.matches(rule.selector)) applyStyle(result, rule.style);
+                }
+                applyStyle(result, node.style);
+                for (const attr of ['colspan','rowspan','width','height','border','cellpadding','cellspacing']) {
+                  const value = node.getAttribute(attr);
+                  if (value && /^\d{1,4}%?$/.test(value)) result.setAttribute(attr,value);
+                }
+                if (node.tagName === 'FONT') {
+                  const color = node.getAttribute('color');
+                  const face = node.getAttribute('face');
+                  const size = node.getAttribute('size');
+                  if (color && !result.style.color && CSS.supports('color', color)) result.style.color = color;
+                  if (face && !result.style.fontFamily && CSS.supports('font-family', face)) result.style.fontFamily = face;
+                  if (size && !result.style.fontSize && /^[1-7]$/.test(size))
+                    result.style.fontSize = [10,13,16,18,24,32,48][Number(size)-1] + 'px';
+                }
+                const fill = node.getAttribute('bgcolor');
+                if (fill && !result.style.backgroundColor && /^#?[0-9a-f]{6}$/i.test(fill))
+                  result.style.backgroundColor = '#' + fill.replace(/^#/, '');
+                if (node.tagName === 'A') {
+                  const href = webAddress(node.getAttribute('href') || '');
+                  if (href) result.setAttribute('href', href);
+                }
+                if (node.tagName === 'IMG') {
+                  result.setAttribute('src', node.getAttribute('src'));
+                  result.setAttribute('alt', node.getAttribute('alt') || '');
+                }
+                for (const child of node.childNodes) copy(child,result);
+                parent.append(result);
+              }
+
+              const clean = document.createElement('div');
+              for (const child of source.body.childNodes) copy(child,clean);
+              return clean;
+            }
+
+            window.openDocument = html => {
+              selectImage(null);
+              const source = new DOMParser().parseFromString(html, 'text/html');
+              const questionSection = source.body.querySelector(':scope > #certexam-question');
+              const explanationSection = source.body.querySelector(':scope > #certexam-explanation');
+              editor.replaceChildren(...cleanMarkup(questionSection ? questionSection.innerHTML : html).childNodes);
+              explanation.replaceChildren(...cleanMarkup(explanationSection ? explanationSection.innerHTML : '').childNodes);
+              dirty = false;
+              selectionRange = null;
+              if (preview) window.togglePreview();
+              editor.focus();
+              status.textContent = 'Draft reopened.';
+            };
+
+            const examNavigation = document.getElementById('exam-navigation');
+            const examNumber = document.getElementById('exam-number');
+            const saveExamCopy = document.getElementById('save-exam-copy');
+            let examBaseline = [];
+            let examChanged = false;
+            const addQuestion = document.getElementById('add-question');
+            const questionTypeDialog = document.getElementById('question-type-dialog');
+            const questionTypeForm = document.getElementById('question-type-form');
+            const answers = document.getElementById('question-answers');
+            const answerOptions = document.getElementById('answer-options');
+            const addChoice = document.getElementById('add-choice');
+            let answerBaseline = '';
+            let multipleChoice = false;
+            const choiceProperties = document.getElementById('choice-properties');
+            const answerTypeField = document.getElementById('question-answer-type');
+            const complexityField = document.getElementById('question-complexity');
+            const lastChoiceLetter = document.getElementById('last-choice-letter');
+            const choiceCount = document.getElementById('question-choice-count');
+            const objectiveOptions = document.getElementById('objective-options');
+            let assignedObjectives = [];
+            for (let n = 1; n <= 26; n++) choiceCount.add(new Option(String(n), String(n)));
+
+            function updateChoiceControls() {
+              const count = answerOptions.children.length;
+              choiceCount.value = count;
+              lastChoiceLetter.value = count ? String.fromCharCode(64 + count) : '';
+              addChoice.disabled = count >= 26;
+            }
+
+            function renderObjectiveOptions() {
+              objectiveOptions.replaceChildren();
+              for (const objective of catalog?.objectives ?? []) {
+                const row = document.createElement('label');
+                const box = document.createElement('input');
+                box.type = 'checkbox';
+                box.checked = assignedObjectives.includes(objective.Id);
+                box.onchange = () => {
+                  assignedObjectives = box.checked ? [...assignedObjectives, objective.Id] :
+                    assignedObjectives.filter(id => id !== objective.Id);
+                  const question = catalogQuestions[selectedQuestion.number - 1];
+                  if (question) question.objectives = [...assignedObjectives];
+                  renderSections();
+                };
+                row.append(box, document.createTextNode([objective.Code, objective.Title].filter(Boolean).join(' — ')));
+                objectiveOptions.append(row);
+              }
+              if (!objectiveOptions.children.length) objectiveOptions.textContent = 'No objectives in this exam.';
+            }
+
+            function resizeChoices(count) {
+              const previous = answerOptions.children.length;
+              if (count >= 1 && count <= 26) {
+                const removed = [...answerOptions.children].slice(count);
+                const hasContent = removed.some(row => row.dataset.rich === 'true' ||
+                  row.querySelector('input[type="text"]').value.trim() || row.firstElementChild.checked);
+                if (!hasContent || window.confirm('Remove the choices beyond ' + String.fromCharCode(64 + count) + '?')) {
+                  while (answerOptions.children.length < count) appendChoice('', false, false);
+                  while (answerOptions.children.length > count) answerOptions.lastElementChild.remove();
+                }
+              }
+              if (previous !== answerOptions.children.length) examChanged = true;
+              updateChoiceControls();
+            }
+
+            answerTypeField.onchange = () => {
+              const multiple = answerTypeField.value === 'multiple';
+              const keys = [...answerOptions.querySelectorAll('[name="correct-answer"]')];
+              const correct = keys.filter(key => key.checked);
+              if (!multiple && correct.length > 1 &&
+                  !window.confirm('Keep the first marked answer and clear the other marks?')) {
+                answerTypeField.value = 'multiple';
+                return;
+              }
+              for (const key of keys) {
+                const checked = key.checked && (multiple || key === correct[0]);
+                key.type = multiple ? 'checkbox' : 'radio';
+                key.checked = checked;
+              }
+              multipleChoice = multiple;
+              document.getElementById('answer-instructions').textContent =
+                multiple ? 'Mark all correct choices.' : 'Mark one correct choice.';
+              selectedQuestion.answerType = multiple ? 'Multiple select' : 'Single select';
+              refreshSelectionProperties();
+            };
+            choiceCount.onchange = () => resizeChoices(Number(choiceCount.value));
+            lastChoiceLetter.onchange = () => {
+              const letter = lastChoiceLetter.value.trim().toUpperCase();
+              resizeChoices(/^[A-Z]$/.test(letter) ? letter.charCodeAt(0) - 64 : 0);
+            };
+            document.getElementById('manage-question-catalog').onclick = () => document.getElementById('manage-catalog').click();
+
+            function readAnswers() {
+              return JSON.stringify({
+                Choices: [...answerOptions.querySelectorAll('input[type="text"]')].map(input => input.value),
+                Correct: [...answerOptions.querySelectorAll('input[name="correct-answer"]')]
+                  .flatMap((input, index) => input.checked ? [index] : []),
+                Multiple: multipleChoice,
+                Complexity: complexityField.valueAsNumber,
+                Objectives: assignedObjectives,
+                PreserveRich: [...answerOptions.children].map(row => row.dataset.rich === 'true')
+              });
+            }
+
+            function appendChoice(value, correct, rich) {
+              const number = answerOptions.children.length + 1;
+              const row = document.createElement('label');
+              row.dataset.rich = String(!!rich);
+              const key = document.createElement('input');
+              key.type = multipleChoice ? 'checkbox' : 'radio';
+              key.name = 'correct-answer';
+              key.checked = correct;
+              key.setAttribute('aria-label', 'Mark choice ' + number + ' correct');
+              const text = document.createElement('input');
+              text.type = 'text';
+              text.value = value ?? '';
+              if (rich && !text.value) text.placeholder = 'Formatted choice';
+              text.setAttribute('aria-label', 'Choice ' + number);
+              row.append(key, document.createTextNode(String(number) + '.'), text);
+              answerOptions.append(row);
+              return text;
+            }
+
+            function showAnswers(choices) {
+              answerOptions.replaceChildren();
+              answers.hidden = !choices;
+              if (!choices) {
+                answerBaseline = '';
+                return;
+              }
+              multipleChoice = choices.multiple;
+              answerTypeField.value = multipleChoice ? 'multiple' : 'single';
+              complexityField.value = choices.complexity ?? 5;
+              assignedObjectives = [...(choices.objectives ?? [])];
+              document.getElementById('assign-objectives').open = false;
+              renderObjectiveOptions();
+              document.getElementById('answer-instructions').textContent =
+                multipleChoice ? 'Mark all correct choices.' : 'Mark one correct choice.';
+              (choices.values ?? []).forEach((value, index) =>
+                appendChoice(value, choices.correct?.includes(index), choices.rich?.[index]));
+              updateChoiceControls();
+              answerBaseline = readAnswers();
+            }
+
+            addChoice.onclick = () => {
+              if (answerOptions.children.length >= 26) return;
+              appendChoice('', false, false).focus();
+              updateChoiceControls();
+            };
+            document.getElementById('new-exam').onclick = () => {
+              if (canReplaceDraft()) window.location.href = 'https://certexam.invalid/new-exam';
+            };
+            addQuestion.onclick = () => {
+              questionTypeForm.reset();
+              questionTypeDialog.showModal();
+            };
+            document.getElementById('cancel-question-type').onclick = () => questionTypeDialog.close();
+            questionTypeForm.addEventListener('submit', event => {
+              event.preventDefault();
+              const type = new FormData(questionTypeForm).get('question-type');
+              questionTypeDialog.close();
+              sendExamAction('add-question/' + type);
+            });
+            const explorer = document.getElementById('explorer');
+            const tree = document.getElementById('exam-tree');
+            const search = document.getElementById('explorer-search');
+            const views = document.getElementById('exam-views');
+            const propertyFields = [...document.querySelectorAll('[data-property]')];
+
+            let activeExamView = 'question-view';
+            let selectedQuestion = null;
+            let practiceSetNames = new Map();
+
+            function refreshSelectionProperties() {
+              const question = activeExamView === 'question-view' && selectedQuestion;
+              document.getElementById('exam-summary').hidden = !!question;
+              document.getElementById('question-summary').hidden = !question;
+              choiceProperties.hidden = !question || answers.hidden || preview;
+              if (!question) return;
+              const info = catalogQuestions[question.number - 1];
+              document.getElementById('summary-question-name').textContent = info?.name || 'Question ' + question.number;
+              document.getElementById('summary-answer-type').textContent = question.answerType || 'Question';
+              document.getElementById('summary-practice-set').textContent = practiceSetNames.get(info?.set) || 'Unassigned';
+              document.getElementById('summary-question-context').textContent = question.caseStudy ? 'Case Study' : 'Standard Exam';
+              const ids = new Set(answers.hidden ? info?.objectives ?? [] : assignedObjectives);
+              const labels = catalog?.objectives.filter(item => ids.has(item.Id))
+                .map(item => [item.Code, item.Title].filter(Boolean).join(' — ')) ?? [];
+              document.getElementById('summary-question-objectives').textContent = labels.join(', ') || 'Unassigned';
+            }
+
+            function showView(id) {
+              activeExamView = id;
+              refreshSelectionProperties();
+              for (const button of views.querySelectorAll('[data-view]')) {
+                const active = button.dataset.view === id;
+                button.setAttribute('aria-pressed', String(active));
+                document.getElementById(button.dataset.view).hidden = !active;
+              }
+              selectImage(null);
+            }
+
+            for (const button of views.querySelectorAll('[data-view]'))
+              button.onclick = () => showView(button.dataset.view);
+
+            function setupWorkspace(workspace, number) {
+              search.value = '';
+              tree.replaceChildren();
+              const groups = new Map();
+              practiceSetNames = new Map((workspace.sets ?? []).map(set => [set.Id, set.Title]));
+              for (const set of workspace.sets ?? []) groups.set(set.Id, [set.Title, []]);
+              const other = ['Other questions', []];
+              workspace.questions.forEach((question, index) =>
+                (groups.get(question.set) ?? other)[1].push({name: question.name || 'Question ' + (index + 1), number: index + 1}));
+              for (const [title, questions] of [...groups.values(), other]) {
+                if (!questions.length) continue;
+                const group = document.createElement('details');
+                const summary = document.createElement('summary');
+                summary.textContent = title + ' (' + questions.length + ')';
+                group.append(summary);
+                group.open = questions.some(question => question.number === number);
+                for (const question of questions) {
+                  const button = document.createElement('button');
+                  button.type = 'button';
+                  button.className = 'tree-question';
+                  button.dataset.number = question.number;
+                  button.textContent = question.name;
+                  button.onclick = () => {
+                    if (question.number === Number(examNavigation.dataset.questionNumber)) showView('question-view');
+                    else sendExamAction('exam-question/' + question.number);
+                  };
+                  group.append(button);
+                }
+                tree.append(group);
+              }
+              catalog = {sections: workspace.sections ?? [], objectives: workspace.objectives ?? []};
+              catalogQuestions = workspace.questions;
+              document.getElementById('summary-question-count').textContent = workspace.questions.length;
+              renderSections();
+              for (const field of propertyFields) {
+                if (field.type === 'checkbox') field.checked = workspace.showDescription;
+                else if (field.dataset.property === 'ExamTemplate') {
+                  field.value = workspace.template ?? 'automatic';
+                  if (!field.value) field.value = 'automatic';
+                }
+                else field.value = workspace.properties[field.dataset.property] ?? '';
+              }
+              refreshPropertySummary();
+              explorer.hidden = views.hidden = false;
+            }
+
+            let catalog = null;
+            let catalogQuestions = [];
+            let catalogDraft = null;
+            let selectedSection = null;
+            let selectedObjective = null;
+            const catalogDialog = document.getElementById('catalog-dialog');
+            const catalogTree = document.getElementById('catalog-tree');
+            const catalogSection = document.getElementById('catalog-section');
+            const catalogCode = document.getElementById('catalog-code');
+            const catalogDescription = document.getElementById('catalog-description');
+            const catalogStatus = document.getElementById('catalog-status');
+            const belongsTo = (objective, section) => objective.SectionId
+              ? objective.SectionId === section.Id : objective.Section === section.Title;
+
+            function renderSections() {
+              document.getElementById('summary-objective-count').textContent = catalog.objectives.length;
+              refreshSelectionProperties();
+              const table = document.querySelector('#exam-sections tbody');
+              table.replaceChildren();
+              for (const section of catalog.sections) {
+                const ids = new Set(catalog.objectives.filter(item => belongsTo(item, section)).map(item => item.Id));
+                const row = table.insertRow();
+                row.insertCell().textContent = section.Title;
+                row.insertCell().textContent = catalogQuestions.filter(q => q.objectives?.some(id => ids.has(id))).length;
+              }
+              if (!table.rows.length) {
+                const cell = table.insertRow().insertCell();
+                cell.colSpan = 2;
+                cell.textContent = 'No sections in this exam.';
+              }
+            }
+
+            function renderCatalog() {
+              catalogTree.replaceChildren();
+              const addRow = (text, section, objective) => {
+                const row = document.createElement('button');
+                row.type = 'button';
+                row.textContent = text;
+                if (objective) row.className = 'objective-row';
+                if (section === selectedSection && objective === selectedObjective) row.setAttribute('aria-current', 'true');
+                row.onclick = () => selectCatalogEntry(section, objective);
+                catalogTree.append(row);
+              };
+              for (const section of catalogDraft.sections) {
+                addRow(section.Title, section, null);
+                for (const objective of catalogDraft.objectives.filter(item => belongsTo(item, section)))
+                  addRow([objective.Code, objective.Title].filter(Boolean).join(' — '), section, objective);
+              }
+              if (!catalogTree.children.length) catalogTree.textContent = 'Add a section to begin.';
+              document.getElementById('rename-section').disabled = !selectedSection;
+              document.getElementById('add-objective').disabled = !selectedSection;
+              document.getElementById('update-objective').disabled = !selectedObjective;
+              document.getElementById('delete-objective').disabled = !selectedObjective;
+            }
+
+            function selectCatalogEntry(section, objective = null) {
+              selectedSection = section;
+              selectedObjective = objective;
+              catalogSection.value = section?.Title ?? '';
+              catalogCode.value = objective?.Code ?? '';
+              catalogDescription.value = objective?.Title ?? '';
+              catalogStatus.textContent = '';
+              renderCatalog();
+            }
+
+            const catalogId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)),
+              value => value.toString(16).padStart(2, '0')).join('');
+
+            document.getElementById('manage-catalog').onclick = () => {
+              catalogDraft = JSON.parse(JSON.stringify(catalog));
+              selectCatalogEntry(catalogDraft.sections[0] ?? null);
+              catalogDialog.showModal();
+            };
+
+            function editSection(rename) {
+              const title = catalogSection.value.trim();
+              if (!title || catalogDraft.sections.some(item =>
+                  (!rename || item !== selectedSection) && item.Title.toLowerCase() === title.toLowerCase())) {
+                catalogStatus.textContent = 'Enter a unique section name.';
+                return;
+              }
+              if (rename && selectedSection) {
+                for (const objective of catalogDraft.objectives.filter(item => belongsTo(item, selectedSection)))
+                  objective.Section = title;
+                selectedSection.Title = title;
+                selectCatalogEntry(selectedSection, selectedObjective);
+              } else {
+                const section = {Id: catalogId(), Title: title};
+                catalogDraft.sections.push(section);
+                selectCatalogEntry(section);
+              }
+            }
+            document.getElementById('add-section').onclick = () => editSection(false);
+            document.getElementById('rename-section').onclick = () => editSection(true);
+
+            function editObjective(update) {
+              if (!selectedSection) return;
+              const code = catalogCode.value.trim();
+              const title = catalogDescription.value.trim();
+              if (!title) {
+                catalogStatus.textContent = 'Enter an objective description.';
+                return;
+              }
+              if (code && catalogDraft.objectives.some(item => (!update || item !== selectedObjective) &&
+                  belongsTo(item, selectedSection) && item.Code?.toLowerCase() === code.toLowerCase())) {
+                catalogStatus.textContent = 'This objective code is already used in the selected section.';
+                return;
+              }
+              const objective = update ? selectedObjective : {Id: catalogId()};
+              Object.assign(objective, {Section: selectedSection.Title, Code: code, Title: title});
+              if (!update) catalogDraft.objectives.push(objective);
+              selectCatalogEntry(selectedSection, objective);
+            }
+            document.getElementById('add-objective').onclick = () => editObjective(false);
+            document.getElementById('update-objective').onclick = () => editObjective(true);
+            document.getElementById('delete-objective').onclick = () => {
+              if (!selectedObjective || !window.confirm('Delete this objective and remove its question assignments?')) return;
+              catalogDraft.objectives.splice(catalogDraft.objectives.indexOf(selectedObjective), 1);
+              selectCatalogEntry(selectedSection);
+            };
+            document.getElementById('save-catalog').onclick = () => {
+              catalog = catalogDraft;
+              examChanged = true;
+              renderSections();
+              catalogDialog.close();
+              if (!answers.hidden) {
+                const retained = new Set(catalog.objectives.map(objective => objective.Id));
+                assignedObjectives = assignedObjectives.filter(id => retained.has(id));
+                renderObjectiveOptions();
+              }
+              status.textContent = 'Catalog updated. Save an exam copy to keep these changes.';
+            };
+            document.getElementById('cancel-catalog').onclick = () => catalogDialog.close();
+
+            search.oninput = () => {
+              const query = search.value.trim().toLowerCase();
+              for (const group of tree.children) {
+                let found = false;
+                for (const button of group.querySelectorAll('.tree-question')) {
+                  button.hidden = !!query && !button.textContent.toLowerCase().includes(query) && button.dataset.number !== query;
+                  found ||= !button.hidden;
+                }
+                group.hidden = !found;
+                if (query && found) group.open = true;
+              }
+            };
+
+            function refreshPropertySummary() {
+              document.getElementById('summary-exam-name').textContent =
+                document.querySelector('[data-property="Name"]').value || 'Untitled Exam';
+              const template = document.getElementById('exam-template');
+              document.getElementById('summary-exam-template').textContent = template.selectedOptions[0]?.textContent || 'Automatic';
+            }
+
+            for (const field of propertyFields) field.addEventListener('input', () => {
+              examChanged = true;
+              refreshPropertySummary();
+            });
+
+            function canReplaceDraft() {
+              return !(dirty || examChanged || (!answers.hidden && readAnswers() !== answerBaseline) ||
+                examBaseline.some((html, index) => html !== editors[index].innerHTML)) ||
+                window.confirm('Replace the current draft and discard unsaved changes?');
+            }
+
+            function sendExamAction(path) {
+              editors.forEach((field, index) => {
+                const changed = field.innerHTML !== examBaseline[index];
+                field.dataset.examChanged = String(changed);
+                examChanged ||= changed;
+              });
+              if (propertyFields.some(field => !field.validity.valid)) {
+                showView('exam-properties');
+                propertyFields.find(field => !field.validity.valid).reportValidity();
+                return;
+              }
+              if (!answers.hidden && !complexityField.validity.valid) {
+                if (preview) window.togglePreview();
+                showView('question-view');
+                complexityField.reportValidity();
+                return;
+              }
+              const draftAnswers = answers.hidden ? '' : readAnswers();
+              const changedAnswers = draftAnswers !== answerBaseline;
+              examNavigation.dataset.examAnswers = changedAnswers ? draftAnswers : '';
+              examChanged ||= changedAnswers;
+              examNavigation.dataset.examCatalog = catalog ? JSON.stringify(catalog) : '';
+              examNavigation.dataset.examProperties = JSON.stringify(Object.fromEntries(propertyFields.map(field =>
+                [field.dataset.property, field.type === 'checkbox' ? field.checked : field.value])));
+              window.location.href = 'https://certexam.invalid/' + path;
+            }
+
+            document.getElementById('open-exam').onclick = () => {
+              if (canReplaceDraft()) window.location.href = 'https://certexam.invalid/open-exam';
+            };
+            saveExamCopy.onclick = () => sendExamAction('save-exam-copy');
+            examNavigation.addEventListener('submit', event => {
+              event.preventDefault();
+              if (examNumber.validity.valid && examNumber.value !== examNavigation.dataset.questionNumber)
+                sendExamAction('exam-question/' + examNumber.value);
+            });
+
+            window.showExamQuestion = ({title, number, count, html, newExam, workspace, choices, caseStudy, answerType}) => {
+              addQuestion.hidden = false;
+              if (workspace) setupWorkspace(workspace, number);
+              selectedQuestion = number ? {number, caseStudy, answerType} : null;
+              showView(number ? 'question-view' : 'exam-properties');
+              for (const item of tree.querySelectorAll('.tree-question')) {
+                if (Number(item.dataset.number) === number) {
+                  item.setAttribute('aria-current', 'true');
+                  if (!search.value) item.parentElement.open = true;
+                } else item.removeAttribute('aria-current');
+              }
+              if (newExam) examChanged = count === 0;
+              else if (workspace) examChanged = true;
+              window.openDocument(html);
+              examBaseline = editors.map(field => field.innerHTML);
+              for (const field of editors) delete field.dataset.examChanged;
+              examNavigation.dataset.questionNumber = number;
+              document.getElementById('exam-title').textContent = title;
+              document.getElementById('exam-count').textContent = 'of ' + count;
+              examNumber.max = count;
+              examNumber.value = number;
+              examNavigation.hidden = number === 0;
+              saveExamCopy.hidden = false;
+              views.querySelector('[data-view="question-view"]').disabled = number === 0;
+              showAnswers(choices);
+              refreshSelectionProperties();
+              status.textContent = '';
+            };
+
+            window.examCopySaved = () => {
+              examChanged = false;
+              dirty = false;
+              examBaseline = editors.map(field => field.innerHTML);
+              if (!answers.hidden) answerBaseline = readAnswers();
+              status.textContent = 'Exam copy saved.';
+            };
+
+            window.openStandaloneDocument = html => {
+              examNavigation.hidden = saveExamCopy.hidden = explorer.hidden = views.hidden = addQuestion.hidden = true;
+              selectedQuestion = null;
+              showView('question-view');
+              showAnswers(null);
+              examChanged = false;
+              examBaseline = [];
+              window.openDocument(html);
+            };
+
+            window.togglePreview = () => {
+              preview = !preview;
+              linkButton.disabled = preview;
+              answers.toggleAttribute('data-preview', preview);
+              refreshSelectionProperties();
+              document.getElementById('answer-instructions').hidden = preview;
+              for (const control of answers.querySelectorAll('input,button')) control.disabled = preview;
+              selectImage(null);
+              for (const field of editors) field.contentEditable = preview ? 'false' : 'true';
+              for (const control of [...formatting, ...formatFields]) control.disabled = preview;
+              previewButton.setAttribute('aria-pressed', String(preview));
+              previewButton.textContent = preview ? 'Back to editing' : 'Student preview';
+              status.textContent = preview ? 'Student preview · read only' : '';
+              if (!preview) focused.focus();
+            };
+
+            function pasteContent(event) {
+
+              const html = event.clipboardData && event.clipboardData.getData('text/html');
+              if (!html) return;
+              const clean = cleanMarkup(html);
+              const count = clean.querySelectorAll('table').length;
+              if (!clean.hasChildNodes()) return;
+              event.preventDefault();
+              if (document.execCommand('insertHTML', false, clean.innerHTML)) {
+                dirty = true;
+                if (count) status.textContent = 'Pasted ' + count + (count === 1 ? ' editable table.' : ' editable tables.');
+              } else {
+                status.textContent = 'The editor could not paste the formatted content.';
+              }
+            }
+
+            for (const field of editors) {
+              field.addEventListener('focus', () => { if (focused !== field) selectionRange = null; focused = field; });
+              field.addEventListener('input', () => { dirty = true; rememberSelection(); });
+              field.addEventListener('paste', pasteContent);
+              field.addEventListener('click', event => {
+                const link = event.target.closest('a[href]');
+                if (!link) return;
+                event.preventDefault();
+                if (!preview && !event.ctrlKey && !event.metaKey) return;
+                const href = webAddress(link.getAttribute('href'));
+                if (href) openLinkInBrowser(href);
+              });
+            }
+            editor.focus();
+          </script>
+        </body>
+        </html>
+        """;
+}
+
+
+
+
+
