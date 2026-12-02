@@ -117,6 +117,9 @@ internal static class TableEditorPage
 
             #exam-tree { max-height: 45vh; overflow: auto; padding: 8px 8px 10px }
             #exam-tree summary { cursor: pointer; padding: 5px; border-radius: 6px }
+            #explorer-menu { position: fixed; z-index: 4; min-width: 166px; padding: 5px;
+              border: 1px solid #b7afc6; border-radius: 8px; background: white; box-shadow: 0 5px 14px #2b196f30 }
+            #explorer-menu button { display: block; width: 100%; border: 0; text-align: left }
             #exam-tree summary[aria-current="true"] { background: #e4d9fa; font-weight: 700 }
             .tree-question { display: block; width: 100%; text-align: left; background: transparent; border: 0; margin-top: 2px }
             .tree-question[hidden] { display: none }
@@ -351,6 +354,15 @@ internal static class TableEditorPage
           <footer class="status-bar" aria-label="Workspace status">
             <span id="status" role="status">Ready</span><span id="status-question-count">Questions: 0</span><span>CertExam Studio</span>
           </footer>
+          <div id="explorer-menu" role="group" aria-label="Explorer actions" hidden>
+            <button type="button" data-context="copy">Copy Question</button>
+            <button type="button" data-context="paste">Paste Question</button>
+            <button type="button" data-context="up">Move Up</button>
+            <button type="button" data-context="down">Move Down</button>
+            <button type="button" data-context="delete-question">Delete Question…</button>
+            <button type="button" data-context="delete-set">Delete Practice Set…</button>
+            <button type="button" data-context="properties">Properties</button>
+          </div>
           <div id="image-selection" hidden aria-hidden="true">
             <span class="image-resize-handle" data-corner="nw"></span>
             <span class="image-resize-handle" data-corner="ne"></span>
@@ -1367,15 +1379,18 @@ internal static class TableEditorPage
               }
             }
             for (const button of organizeActions) button.onclick = () => {
-              const action = button.dataset.organize;
+              organize(button.dataset.organize, null, selectedPracticeSet);
+            };
+            function organize(action, questionNumber, setId) {
               if (action === 'delete-set') {
-                const title = practiceSetNames.get(selectedPracticeSet);
-                const count = catalogQuestions.filter(question => question.set === selectedPracticeSet && !question.caseStudy).length;
+                const title = practiceSetNames.get(setId);
+                const count = catalogQuestions.filter(question => question.set === setId && !question.caseStudy).length;
                 if (!window.confirm('Delete ' + title + ' and its ' + count + ' standard question(s) from this draft?')) return;
               }
-              if (action === 'delete-question' && !window.confirm('Delete the current question from this draft?')) return;
-              sendExamAction('organize/' + action);
-            };
+              if (action === 'delete-question' && !window.confirm('Delete ' + (catalogQuestions[(questionNumber ?? selectedQuestion?.number) - 1]?.name || 'this question') + ' from this draft?')) return;
+              const target = questionNumber ? '/' + questionNumber : '';
+              sendExamAction('organize/' + action + target, setId);
+            }
             window.questionCopied = () => {
               canPasteQuestion = true;
               refreshOrganizeActions();
@@ -1414,6 +1429,62 @@ internal static class TableEditorPage
 
             for (const button of views.querySelectorAll('[data-view]'))
               button.onclick = () => showView(button.dataset.view);
+
+            const explorerMenu = document.getElementById('explorer-menu');
+            let contextRow = null;
+            function closeExplorerMenu(restoreFocus = false) {
+              if (explorerMenu.hidden) return;
+              explorerMenu.hidden = true;
+              if (restoreFocus) contextRow?.focus();
+              contextRow = null;
+            }
+            function openExplorerMenu(row, x, y) {
+              contextRow = row;
+              const isQuestion = row.matches('.tree-question');
+              const setId = row.parentElement.dataset.set;
+              for (const button of explorerMenu.querySelectorAll('[data-context]')) {
+                const action = button.dataset.context;
+                button.hidden = isQuestion ? action === 'delete-set' : !['paste', 'delete-set'].includes(action);
+                button.disabled = action === 'paste' ? !canPasteQuestion || !setId :
+                  action === 'delete-set' && (!setId || practiceSetNames.size <= 1);
+              }
+              explorerMenu.hidden = false;
+              explorerMenu.style.left = Math.max(0, Math.min(x, innerWidth - explorerMenu.offsetWidth)) + 'px';
+              explorerMenu.style.top = Math.max(0, Math.min(y, innerHeight - explorerMenu.offsetHeight)) + 'px';
+              explorerMenu.querySelector('button:not([hidden]):not(:disabled)')?.focus();
+            }
+            tree.addEventListener('contextmenu', event => {
+              const row = event.target.closest('.tree-question, summary');
+              if (!row) return;
+              event.preventDefault();
+              openExplorerMenu(row, event.clientX, event.clientY);
+            });
+            tree.addEventListener('keydown', event => {
+              const row = event.target.closest('.tree-question, summary');
+              if (!row || !(event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10'))) return;
+              event.preventDefault();
+              const box = row.getBoundingClientRect();
+              openExplorerMenu(row, box.left, box.bottom);
+            });
+            document.addEventListener('pointerdown', event => {
+              if (!explorerMenu.contains(event.target)) closeExplorerMenu();
+            });
+            document.addEventListener('keydown', event => {
+              if (event.key === 'Escape' && !explorerMenu.hidden) {
+                event.preventDefault();
+                closeExplorerMenu(true);
+              }
+            });
+            explorerMenu.addEventListener('click', event => {
+              const action = event.target.closest('[data-context]')?.dataset.context;
+              if (!action || !contextRow) return;
+              const row = contextRow;
+              const number = Number(row.dataset.number) || null;
+              const setId = row.parentElement.dataset.set ?? null;
+              closeExplorerMenu(true);
+              if (action === 'properties') row.click();
+              else organize(action, number, setId);
+            });
 
             function selectPracticeSet(id) {
               selectedPracticeSet = practiceSetNames.has(id) ? id : null;
@@ -1644,7 +1715,7 @@ internal static class TableEditorPage
                 window.confirm('Replace the current draft and discard unsaved changes?');
             }
 
-            function sendExamAction(path) {
+            function sendExamAction(path, setId = selectedPracticeSet) {
               editors.forEach((field, index) => {
                 const changed = field.innerHTML !== examBaseline[index];
                 field.dataset.examChanged = String(changed);
@@ -1664,7 +1735,7 @@ internal static class TableEditorPage
               const draftAnswers = answers.hidden ? '' : readAnswers();
               const changedAnswers = draftAnswers !== answerBaseline;
               examNavigation.dataset.examAnswers = changedAnswers ? draftAnswers : '';
-              examNavigation.dataset.practiceSet = selectedPracticeSet ?? '';
+              examNavigation.dataset.practiceSet = setId ?? '';
               examChanged ||= changedAnswers;
               examNavigation.dataset.examCatalog = catalog ? JSON.stringify(catalog) : '';
               examNavigation.dataset.examProperties = JSON.stringify(Object.fromEntries(propertyFields.map(field =>
@@ -1683,6 +1754,7 @@ internal static class TableEditorPage
             });
 
             function showWorkspace(mode, count, number) {
+              closeExplorerMenu();
               workspaceMode = mode;
               document.getElementById('welcome').hidden = true;
               document.getElementById('save').disabled = mode !== 'html';
