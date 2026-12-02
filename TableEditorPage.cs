@@ -106,8 +106,18 @@ internal static class TableEditorPage
             #answer-options label { display: flex; align-items: center; gap: 8px; margin: 6px 0 }
             #answer-options input[type="text"] { flex: 1; min-width: 0; cursor: text }
             #question-answers[data-preview] input[name="correct-answer"] { visibility: hidden }
-            #workspace { flex: 1; display: grid; grid-template-columns: clamp(228px, 22%, 295px) minmax(0, 1fr);
-              gap: 12px; padding: 12px; min-height: 0 }
+            #workspace { flex: 1; display: grid; grid-template-columns: var(--sidebar-width, clamp(228px, 22%, 295px)) 10px minmax(0, 1fr);
+              column-gap: 2px; row-gap: 12px; padding: 12px; min-height: 0 }
+            #sidebar-resize, #explorer-resize { padding: 0; border: 0; background: transparent; touch-action: none }
+            #sidebar-resize { cursor: ew-resize }
+            #explorer-resize { cursor: ns-resize; min-height: 10px }
+            #sidebar-resize:hover, #sidebar-resize:focus-visible,
+            #explorer-resize:hover, #explorer-resize:focus-visible { background: #e4d9fa }
+            #sidebar-resize::after, #explorer-resize::after { content: ''; display: block; margin: auto; background: #b7afc6; border-radius: 4px }
+            #sidebar-resize::after { width: 3px; height: 32px }
+            #explorer-resize::after { width: 32px; height: 3px }
+            #explorer[data-sized] > section:first-child { display: flex; flex-direction: column; flex: 0 0 var(--explorer-height) }
+            #explorer[data-sized] #exam-tree { min-height: 0; max-height: none; flex: 1 1 auto }
             #explorer { display: flex; flex-direction: column; gap: 8px; min-height: 0 }
             #explorer > section:first-child { flex: 3 0 auto; min-height: 195px }
             #explorer-details { flex: 2 0 auto; min-height: 145px }
@@ -117,7 +127,9 @@ internal static class TableEditorPage
 
             #exam-tree { max-height: 45vh; overflow: auto; padding: 8px 8px 10px }
             #exam-tree summary { cursor: pointer; padding: 5px; border-radius: 6px }
-            #exam-root:not([hidden]) { display: block; width: 100%; text-align: left; margin-bottom: 4px; font-weight: 700 }
+            #exam-root-row:not([hidden]) { display: flex; align-items: stretch; gap: 4px; margin-bottom: 4px }
+            #exam-root { flex: 1; min-width: 0; text-align: left; font-weight: 700; overflow-wrap: anywhere }
+            #toggle-exam-tree { padding: 0 8px }
             #exam-root[aria-current="true"] { background: #e4d9fa; border-color: #b7afc6 }
             #practice-set-tree { margin-left: 12px; padding-left: 7px; border-left: 1px solid #e2ddeb }
             #explorer-menu { position: fixed; z-index: 4; min-width: 166px; padding: 5px;
@@ -164,6 +176,7 @@ internal static class TableEditorPage
             #exam-sections th { background: #e9e1f9 }
             @media (max-width: 700px) {
               #workspace { grid-template-columns: minmax(0,1fr) }
+              #sidebar-resize { display: none }
               #exam-tree { max-height: 25vh }
               #exam-content { grid-row: 1; min-height: 360px }
               #explorer > section:first-child, #explorer-details { min-height: 0 }
@@ -223,10 +236,14 @@ internal static class TableEditorPage
                   <button id="find-next" type="button" disabled>Find next</button>
                 </div>
                 <div id="exam-tree">
-                  <button type="button" id="exam-root" hidden></button>
+                  <div id="exam-root-row" hidden>
+                    <button type="button" id="toggle-exam-tree" aria-controls="practice-set-tree" aria-expanded="true" aria-label="Collapse practice sets">▾</button>
+                    <button type="button" id="exam-root"></button>
+                  </div>
                   <div id="practice-set-tree"></div>
                 </div>
               </section>
+              <button type="button" id="explorer-resize" aria-label="Resize Exam Explorer height"></button>
               <section id="explorer-details" class="workspace-card">
                 <h2 class="panel-heading">Properties</h2>
                 <dl id="exam-summary" hidden>
@@ -263,6 +280,7 @@ internal static class TableEditorPage
                 </div>
               </section>
             </aside>
+            <button type="button" id="sidebar-resize" aria-label="Resize sidebar width"></button>
             <section id="exam-content" class="workspace-card">
               <section id="welcome" aria-labelledby="welcome-title">
                 <div>
@@ -1367,6 +1385,72 @@ internal static class TableEditorPage
             });
             const tree = document.getElementById('practice-set-tree');
             const examRoot = document.getElementById('exam-root');
+            const examRootRow = document.getElementById('exam-root-row');
+            const toggleExamTree = document.getElementById('toggle-exam-tree');
+            function setExamExpanded(expanded) {
+              tree.hidden = !expanded;
+              toggleExamTree.textContent = expanded ? '▾' : '▸';
+              toggleExamTree.setAttribute('aria-expanded', String(expanded));
+              toggleExamTree.setAttribute('aria-label', expanded ? 'Collapse practice sets' : 'Expand practice sets');
+            }
+            toggleExamTree.onclick = () => setExamExpanded(tree.hidden);
+
+            const workspaceLayout = document.getElementById('workspace');
+            const sidebar = document.getElementById('explorer');
+            const explorerPanel = sidebar.firstElementChild;
+
+            let paneWidth = 0;
+            let paneHeight = 0;
+
+            function persistPaneSizes() {
+              window.location.href = 'https://certexam.invalid/pane-layout/' + paneWidth + '/' + paneHeight;
+            }
+
+            function bindPaneResize(handle, axis, measure, resize) {
+              const horizontal = axis === 'x';
+              const position = event => horizontal ? event.clientX : event.clientY;
+              let drag = null;
+              handle.addEventListener('pointerdown', event => {
+                if (event.button !== 0) return;
+                event.preventDefault();
+                drag = {id: event.pointerId, start: position(event), size: measure()};
+                handle.setPointerCapture(event.pointerId);
+              });
+              handle.addEventListener('pointermove', event => {
+                if (drag?.id === event.pointerId) resize(drag.size + position(event) - drag.start);
+              });
+              handle.addEventListener('lostpointercapture', () => {
+                if (drag && measure() !== drag.size) persistPaneSizes();
+                drag = null;
+              });
+              handle.addEventListener('keydown', event => {
+                const decrease = horizontal ? 'ArrowLeft' : 'ArrowUp';
+                const increase = horizontal ? 'ArrowRight' : 'ArrowDown';
+                if (event.key !== decrease && event.key !== increase) return;
+                event.preventDefault();
+                resize(measure() + (event.key === increase ? 24 : -24));
+                persistPaneSizes();
+              });
+            }
+
+            function restorePaneSizes(width, height) {
+              paneWidth = width;
+              paneHeight = height;
+              const widthLimit = Math.max(228, workspaceLayout.clientWidth - 360);
+              const heightLimit = Math.max(195, innerHeight - 160);
+              if (width) workspaceLayout.style.setProperty('--sidebar-width', Math.max(228, Math.min(widthLimit, width)) + 'px');
+              if (height) {
+                sidebar.style.setProperty('--explorer-height', Math.max(195, Math.min(heightLimit, height)) + 'px');
+                sidebar.setAttribute('data-sized', '');
+              }
+            }
+
+            window.addEventListener('resize', () => restorePaneSizes(paneWidth, paneHeight));
+            bindPaneResize(document.getElementById('sidebar-resize'), 'x', () => sidebar.offsetWidth,
+              width => restorePaneSizes(Math.max(228, Math.min(workspaceLayout.clientWidth - 360, width)), paneHeight));
+            bindPaneResize(document.getElementById('explorer-resize'), 'y', () => explorerPanel.offsetHeight,
+              height => restorePaneSizes(paneWidth, Math.max(195, Math.min(innerHeight - 160, height))));
+            restorePaneSizes(0, 0);
             examRoot.onclick = () => {
               selectPracticeSet(null);
               showView('exam-properties');
@@ -1701,6 +1785,7 @@ internal static class TableEditorPage
 
             search.oninput = () => {
               const query = search.value.trim().toLowerCase();
+              if (query) setExamExpanded(true);
               for (const group of tree.children) {
                 let found = false;
                 for (const button of group.querySelectorAll('.tree-question')) {
@@ -1779,7 +1864,7 @@ internal static class TableEditorPage
             function showWorkspace(mode, count, number) {
               closeExplorerMenu();
               workspaceMode = mode;
-              examRoot.hidden = mode !== 'exam';
+              examRootRow.hidden = mode !== 'exam';
               document.getElementById('welcome').hidden = true;
               document.getElementById('save').disabled = mode !== 'html';
               saveExamCopy.disabled = addQuestion.disabled = addPracticeSet.disabled = mode !== 'exam';
@@ -1819,6 +1904,7 @@ internal static class TableEditorPage
 
             window.showExamQuestion = ({title, number, count, html, newExam, workspace, choices, caseStudy, answerType, addedSetId, addedSetTitle, canPaste}) => {
               showWorkspace('exam', count, number);
+              if (newExam) setExamExpanded(true);
               if (workspace) setupWorkspace(workspace, number);
               selectPracticeSet(addedSetId ?? catalogQuestions[number - 1]?.set ?? practiceSetNames.keys().next().value);
               if (addedSetId) {

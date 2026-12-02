@@ -31,7 +31,9 @@ public partial class MainWindow : Window
             App.InvokeIdle(() =>
             {
                 loadingDocument = true;
-                browser.NavigateToString(TableEditorPage.Html, "about:blank");
+                var (width, height) = ReadPaneLayout();
+                string layout = $"restorePaneSizes({width}, {height});";
+                browser.NavigateToString(TableEditorPage.Html.Replace("restorePaneSizes(0, 0);", layout), "about:blank");
             });
         };
         browser.Navigating += (_, args) =>
@@ -44,6 +46,12 @@ public partial class MainWindow : Window
                 return;
             }
             args.Cancel = true;
+            const string panePrefix = "https://certexam.invalid/pane-layout/";
+            if (url.StartsWith(panePrefix, StringComparison.Ordinal))
+            {
+                SavePaneLayout(url[panePrefix.Length..]);
+                return;
+            }
             if (url == "https://certexam.invalid/open") App.InvokeIdle(() => Run(OpenDocument));
             if (url == "https://certexam.invalid/open-exam") App.InvokeIdle(() => Run(OpenExam));
             if (url == "https://certexam.invalid/save-exam-copy") App.InvokeIdle(() => Run(SaveExamCopy));
@@ -69,6 +77,39 @@ public partial class MainWindow : Window
             }));
         };
         Children.Add(browser);
+    }
+
+    private static string PaneLayoutPath => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "CertExamStudio", "DesignerBeta", "pane-layout.json");
+
+    private static bool ValidPaneSize(int size) => size is >= 0 and <= 10000;
+
+    private static (int Width, int Height) ReadPaneLayout()
+    {
+        try
+        {
+            if (File.Exists(PaneLayoutPath) &&
+                JsonSerializer.Deserialize<int[]>(File.ReadAllText(PaneLayoutPath)) is [int width, int height] &&
+                ValidPaneSize(width) && ValidPaneSize(height))
+                return (width, height);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException) { }
+        return (0, 0);
+    }
+
+    private static void SavePaneLayout(string address)
+    {
+        if (address.Split('/') is not [string horizontal, string vertical] ||
+            !int.TryParse(horizontal, out int width) || !int.TryParse(vertical, out int height) ||
+            !ValidPaneSize(width) || !ValidPaneSize(height)) return;
+        try
+        {
+            string path = PaneLayoutPath;
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, JsonSerializer.Serialize(new[] { width, height }));
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
     }
 
     private static void OpenWebLink(string address)
