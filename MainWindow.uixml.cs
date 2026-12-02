@@ -17,7 +17,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        Title = "CertExam Studio — Designer Beta";
+        Title = "CertExam Studio";
         Width = 1080;
         Height = 780;
         Layout = LayoutStyle.Dock;

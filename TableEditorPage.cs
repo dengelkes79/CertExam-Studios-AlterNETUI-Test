@@ -9,12 +9,11 @@ internal static class TableEditorPage
           <meta charset="utf-8">
           <meta name="viewport" content="width=device-width,initial-scale=1">
           <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob:; base-uri 'none'; form-action 'none'">
-          <title>CertExam Studio · Designer Beta</title>
+          <title>CertExam Studio</title>
           <style>
             * { box-sizing: border-box }
             body { margin: 0; background: #f2f4f8; color: #242a3d; font: 16px "Segoe UI", sans-serif }
-            header { background: #2f266e; color: white; padding: 18px 24px; font-size: 22px; font-weight: 700 }
-            main { padding: 20px 24px }
+
             .editor { min-height: 160px; padding: 18px; background: white; border: 1px solid #b5bdd0; border-radius: 8px; overflow: auto }
             .editor-frame { position: relative }
             .editor[contenteditable="true"] { resize: vertical }
@@ -55,8 +54,7 @@ internal static class TableEditorPage
             .image-resize-handle[data-corner="ne"] { right: -7px; top: -7px; cursor: nesw-resize }
             .image-resize-handle[data-corner="sw"] { left: -7px; bottom: -7px; cursor: nesw-resize }
             .image-resize-handle[data-corner="se"] { right: -7px; bottom: -7px; cursor: nwse-resize }
-            .toolbar { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: 8px;
-              padding: 10px 24px; border-bottom: 1px solid #dce0ea; background: #f2f4f8 }
+
             button, select, input { font: inherit; color: #242a3d; background: white; border: 1px solid #b5bdd0;
               border-radius: 6px; padding: 6px 10px; cursor: pointer }
             button:hover { background: #e8e6f6 }
@@ -69,9 +67,35 @@ internal static class TableEditorPage
             #exam-navigation:not([hidden]) { display: flex; align-items: center; gap: 8px; flex-wrap: wrap }
             #exam-navigation input { width: 90px }
             #exam-title { margin-right: 8px }
-            body { background: #fdfcfe; color: #1b1051 }
-            header { background: linear-gradient(110deg,#382380,#2b196f) }
-            header small { display: block; color: #e4dcfb; font-size: 15px; font-weight: 400 }
+            [hidden] { display: none !important }
+            body { min-height: 100vh; display: flex; flex-direction: column; color: #1b1051; background: #f4eff9;
+              font: 14px "Segoe UI", "Liberation Sans", sans-serif }
+            .menu-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 5px 13px;
+              color: white; background: linear-gradient(110deg,#382380,#2b196f); z-index: 3 }
+            .menu-bar details { position: relative }
+            .menu-bar summary { display: block; padding: 6px 10px; border-radius: 6px; cursor: pointer }
+            .menu-bar summary::-webkit-details-marker { display: none }
+            .menu-bar summary:hover, .menu-bar details[open] summary { background: #ffffff26 }
+            .menu-items { position: absolute; top: 100%; left: 0; min-width: 176px; padding: 5px; color: #1b1051;
+              background: white; border: 1px solid #e2ddeb; border-radius: 9px; box-shadow: 0 5px 14px #2b196f30 }
+            .menu-items button { display: block; width: 100%; white-space: nowrap; border: 0; text-align: left }
+            .toolbar, .format-toolbar, .explorer-actions, .explorer-find {
+              display: flex; align-items: center; flex-wrap: wrap; gap: 6px }
+            .toolbar { padding: 8px 14px; background: #fdfcfe; border-bottom: 1px solid #e2ddeb }
+            .format-toolbar { padding: 8px; background: #f5f0fc; border-radius: 8px; margin: 12px 0 }
+            .explorer-actions, .explorer-find { padding: 8px 10px 0 }
+            .explorer-find input { flex: 1; width: 0; min-width: 90px; cursor: text }
+            .status-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0;
+              padding: 5px 12px; border-top: 1px solid #e2ddeb; background: #fdfcfe; color: #505970; font-size: 12px }
+            .status-bar > span + span { border-left: 1px solid #e2ddeb; margin-left: 9px; padding-left: 9px }
+            #welcome { min-height: 100%; display: flex; align-items: center; justify-content: center; text-align: center; padding: 24px }
+            #welcome h1 { margin: 0; font-size: 32px; letter-spacing: -.02em }
+            #welcome p { color: #505970; margin: 11px 0 20px }
+            #welcome-new { background: #408e85; border-color: #36877e; color: white; padding: 9px 15px; font-weight: 600 }
+            #welcome-new:hover, #new-exam:hover { background: #007b70 }
+            button, select, input { border-color: #b7afc6 }
+            button:hover { background: #f4efff }
+            button:focus-visible, input:focus-visible { outline-color: #007b70 }
             #new-exam { background: #408e85; border-color: #36877e; color: white }
             #add-question, #create-question { background: #38268d; border-color: #38268d; color: white }
             #question-type-dialog { width: min(420px, 92vw); color: inherit;
@@ -82,23 +106,28 @@ internal static class TableEditorPage
             #answer-options label { display: flex; align-items: center; gap: 8px; margin: 6px 0 }
             #answer-options input[type="text"] { flex: 1; min-width: 0; cursor: text }
             #question-answers[data-preview] input[name="correct-answer"] { visibility: hidden }
-            #workspace { display: grid; grid-template-columns: minmax(220px, 25%) minmax(0, 1fr); gap: 16px; align-items: start }
-            #workspace:has(#explorer[hidden]) { grid-template-columns: minmax(0,1fr) }
+            #workspace { flex: 1; display: grid; grid-template-columns: clamp(228px, 22%, 295px) minmax(0, 1fr);
+              gap: 12px; padding: 12px; min-height: 0 }
+            #explorer { display: flex; flex-direction: column; gap: 8px; min-height: 0 }
+            #explorer > section:first-child { flex: 3 0 auto; min-height: 195px }
+            #explorer-details { flex: 2 0 auto; min-height: 145px }
+            #exam-content { min-height: 100%; }
             .workspace-card { border: 1px solid #e2ddeb; border-radius: 12px; background: white; overflow: hidden }
             .panel-heading { margin: 0; padding: 12px 14px; background: #e9e1f9 }
-            #explorer-search { margin: 10px; width: calc(100% - 20px) }
-            #exam-tree { max-height: 58vh; overflow: auto; padding: 0 8px 10px }
+
+            #exam-tree { max-height: 45vh; overflow: auto; padding: 8px 8px 10px }
             #exam-tree summary { cursor: pointer; padding: 5px }
             .tree-question { display: block; width: 100%; text-align: left; background: transparent; border: 0; margin-top: 2px }
             .tree-question[hidden] { display: none }
             .tree-question[aria-current] { background: #e4d9fa; color: #1b1051; font-weight: 700 }
-            #explorer-details { margin-top: 12px }
+
             #explorer-details dl { padding: 0 14px }
             #explorer-details dt { color: #505970; font-size: 14px }
             #explorer-details dd { margin: 0 0 10px; font-weight: 600; overflow-wrap: anywhere }
             #choice-properties { padding: 0 14px 14px }
             #choice-properties > label { display: grid; gap: 4px; margin: 8px 0 }
-            #choice-properties > label input, #choice-properties > label select { width: 100%; min-width: 0 }
+            #choice-properties > label:has(input[type="checkbox"]) { display: flex; align-items: center }
+            #choice-properties > label input:not([type="checkbox"]), #choice-properties > label select { width: 100%; min-width: 0 }
             #assign-objectives { margin-bottom: 8px }
             #objective-options { max-height: 200px; overflow: auto }
             #objective-options label { display: flex; gap: 6px; margin: 6px 0 }
@@ -129,6 +158,8 @@ internal static class TableEditorPage
             @media (max-width: 700px) {
               #workspace { grid-template-columns: minmax(0,1fr) }
               #exam-tree { max-height: 25vh }
+              #exam-content { grid-row: 1; min-height: 360px }
+              #explorer > section:first-child, #explorer-details { min-height: 0 }
             }
             #link-dialog { width: min(420px, 92vw); border: 1px solid #b5bdd0; border-radius: 8px; color: inherit }
             #link-dialog::backdrop { background: #242a3d80 }
@@ -139,52 +170,49 @@ internal static class TableEditorPage
           </style>
         </head>
         <body>
-          <header>CertExam Studio<small>Designer Beta</small></header>
-          <div class="toolbar" aria-label="Editor actions">
+          <nav class="menu-bar" aria-label="Application menu">
+            <details><summary>File</summary><div class="menu-items">
+              <button type="button" data-action="new-exam">New Exam</button>
+              <button type="button" data-action="open-exam">Open Exam…</button>
+              <button type="button" data-action="save-exam-copy" disabled>Save Exam Copy…</button>
+              <button id="open" type="button">Open HTML…</button>
+              <button id="save" type="button" disabled>Save HTML…</button>
+            </div></details>
+            <details><summary>View</summary><div class="menu-items">
+              <button type="button" data-action="preview" disabled>Student Preview</button>
+            </div></details>
+            <details><summary>Exam</summary><div class="menu-items">
+              <button type="button" data-exam-view="exam-properties" disabled>Properties</button>
+              <button type="button" data-exam-view="exam-sections" disabled>Sections and Objectives</button>
+            </div></details>
+            <details><summary>Question</summary><div class="menu-items">
+              <button type="button" data-action="add-question" disabled>Add Question</button>
+              <button type="button" data-exam-view="question-view" disabled>Current Question</button>
+            </div></details>
+          </nav>
+          <div class="toolbar" aria-label="Exam actions">
             <button id="new-exam" type="button">+ New Exam</button>
-            <button id="open-exam" type="button">Open exam…</button>
-            <button id="add-question" type="button" hidden>+ Add Question</button>
-            <button id="save-exam-copy" type="button" hidden>Save exam copy…</button>
-            <button id="open" type="button">Open HTML…</button>
-            <button id="save" type="button">Save HTML…</button>
-            <button type="button" data-command="bold"><b>Bold</b></button>
-            <button type="button" data-command="italic"><i>Italic</i></button>
-            <button type="button" data-command="underline"><u>Underline</u></button>
-            <button type="button" id="insert-link" title="Insert or edit link (Ctrl+K)" aria-keyshortcuts="Control+K Meta+K">
-              <span aria-hidden="true">🔗</span> Link
-            </button>
-            <label class="format-field">Font
-              <select data-format="fontName">
-                <option value="">Choose font</option>
-                <option value="sans-serif">Sans serif</option>
-                <option value="serif">Serif</option>
-                <option value="monospace">Monospace</option>
-                <option value="Arial, sans-serif">Arial</option>
-                <option value="Georgia, serif">Georgia</option>
-                <option value="Consolas, monospace">Consolas</option>
-              </select>
-            </label>
-            <label class="format-field">Size
-              <select data-format="fontSize">
-                <option value="">Choose size</option>
-                <option value="1">10 px</option><option value="2">13 px</option>
-                <option value="3">16 px</option><option value="4">18 px</option>
-                <option value="5">24 px</option><option value="6">32 px</option><option value="7">48 px</option>
-              </select>
-            </label>
-            <label class="format-field">Text color <input type="color" data-format="foreColor" value="#242a3d"><span id="color-state" aria-live="polite"></span></label>
-            <button id="preview" type="button" aria-pressed="false">Student preview</button>
+            <button id="open-exam" type="button">Open…</button>
+            <button id="save-exam-copy" type="button" disabled>Save exam copy…</button>
+            <button id="add-question" type="button" disabled>+ Add Question</button>
+            <button id="preview" type="button" aria-pressed="false" disabled>Preview</button>
           </div>
           <main id="workspace">
-            <aside id="explorer" hidden>
+            <aside id="explorer">
               <section class="workspace-card">
                 <h2 class="panel-heading">Exam Explorer</h2>
-                <input id="explorer-search" type="search" placeholder="Find a question" aria-label="Find a question by name or number">
+                <div class="explorer-actions">
+                  <button type="button" data-action="add-question" disabled>+ Question</button>
+                </div>
+                <div class="explorer-find">
+                  <input id="explorer-search" type="search" placeholder="Find a question" aria-label="Find a question by name or number" disabled>
+                  <button id="find-next" type="button" disabled>Find next</button>
+                </div>
                 <div id="exam-tree"></div>
               </section>
               <section id="explorer-details" class="workspace-card">
                 <h2 class="panel-heading">Properties</h2>
-                <dl id="exam-summary">
+                <dl id="exam-summary" hidden>
                   <dt>Type</dt><dd id="summary-exam-type">Standard Exam</dd>
                   <dt>Exam name</dt><dd id="summary-exam-name"></dd>
                   <dt>Questions</dt><dd id="summary-question-count"></dd>
@@ -218,6 +246,13 @@ internal static class TableEditorPage
               </section>
             </aside>
             <section id="exam-content" class="workspace-card">
+              <section id="welcome" aria-labelledby="welcome-title">
+                <div>
+                  <h1 id="welcome-title">CertExam Studio</h1>
+                  <p>Create or open an exam to begin authoring.</p>
+                  <button type="button" id="welcome-new" data-action="new-exam">+ Create Standard Exam</button>
+                </div>
+              </section>
               <nav id="exam-views" aria-label="Exam views" hidden>
                 <button type="button" data-view="question-view">Question</button>
                 <button type="button" data-view="exam-properties">Properties</button>
@@ -247,7 +282,7 @@ internal static class TableEditorPage
                 <button type="button" id="manage-catalog">Manage sections and objectives…</button>
                 <table><thead><tr><th scope="col">Name</th><th scope="col">Questions</th></tr></thead><tbody></tbody></table>
               </section>
-              <section id="question-view">
+              <section id="question-view" hidden>
             <form id="exam-navigation" hidden>
               <strong id="exam-title"></strong>
               <label for="exam-number">Question</label>
@@ -255,6 +290,34 @@ internal static class TableEditorPage
               <span id="exam-count"></span>
               <button type="submit">Go</button>
             </form>
+            <div class="format-toolbar" aria-label="Rich text formatting">
+            <button type="button" data-command="bold"><b>Bold</b></button>
+            <button type="button" data-command="italic"><i>Italic</i></button>
+            <button type="button" data-command="underline"><u>Underline</u></button>
+            <button type="button" id="insert-link" title="Insert or edit link (Ctrl+K)" aria-keyshortcuts="Control+K Meta+K">
+              <span aria-hidden="true">🔗</span> Link
+            </button>
+            <label class="format-field">Font
+              <select data-format="fontName">
+                <option value="">Choose font</option>
+                <option value="sans-serif">Sans serif</option>
+                <option value="serif">Serif</option>
+                <option value="monospace">Monospace</option>
+                <option value="Arial, sans-serif">Arial</option>
+                <option value="Georgia, serif">Georgia</option>
+                <option value="Consolas, monospace">Consolas</option>
+              </select>
+            </label>
+            <label class="format-field">Size
+              <select data-format="fontSize">
+                <option value="">Choose size</option>
+                <option value="1">10 px</option><option value="2">13 px</option>
+                <option value="3">16 px</option><option value="4">18 px</option>
+                <option value="5">24 px</option><option value="6">32 px</option><option value="7">48 px</option>
+              </select>
+            </label>
+            <label class="format-field">Text color <input type="color" data-format="foreColor" value="#242a3d"><span id="color-state" aria-live="polite"></span></label>
+            </div>
             <p id="instructions">Type or paste formatted content, including editable Word tables, into either section.</p>
             <h2 id="question-heading">Question</h2>
             <div class="editor-frame">
@@ -275,9 +338,11 @@ internal static class TableEditorPage
               <button type="button" class="editor-resize-edge" aria-label="Resize Explanation height"></button>
             </div>
               </section>
-              <p id="status" role="status"></p>
             </section>
           </main>
+          <footer class="status-bar" aria-label="Workspace status">
+            <span id="status" role="status">Ready</span><span id="status-question-count">Questions: 0</span><span>CertExam Studio</span>
+          </footer>
           <div id="image-selection" hidden aria-hidden="true">
             <span class="image-resize-handle" data-corner="nw"></span>
             <span class="image-resize-handle" data-corner="ne"></span>
@@ -1273,19 +1338,19 @@ internal static class TableEditorPage
               questionTypeDialog.close();
               sendExamAction('add-question/' + type);
             });
-            const explorer = document.getElementById('explorer');
             const tree = document.getElementById('exam-tree');
             const search = document.getElementById('explorer-search');
             const views = document.getElementById('exam-views');
             const propertyFields = [...document.querySelectorAll('[data-property]')];
 
+            let workspaceMode = 'welcome';
             let activeExamView = 'question-view';
             let selectedQuestion = null;
             let practiceSetNames = new Map();
 
             function refreshSelectionProperties() {
               const question = activeExamView === 'question-view' && selectedQuestion;
-              document.getElementById('exam-summary').hidden = !!question;
+              document.getElementById('exam-summary').hidden = workspaceMode !== 'exam' || !!question;
               document.getElementById('question-summary').hidden = !question;
               choiceProperties.hidden = !question || answers.hidden || preview;
               if (!question) return;
@@ -1357,7 +1422,7 @@ internal static class TableEditorPage
                 else field.value = workspace.properties[field.dataset.property] ?? '';
               }
               refreshPropertySummary();
-              explorer.hidden = views.hidden = false;
+              views.hidden = false;
             }
 
             let catalog = null;
@@ -1562,8 +1627,47 @@ internal static class TableEditorPage
                 sendExamAction('exam-question/' + examNumber.value);
             });
 
+            function showWorkspace(mode, count, number) {
+              workspaceMode = mode;
+              document.getElementById('welcome').hidden = true;
+              document.getElementById('save').disabled = mode !== 'html';
+              saveExamCopy.disabled = addQuestion.disabled = mode !== 'exam';
+              previewButton.disabled = mode === 'exam' && number === 0;
+              search.disabled = document.getElementById('find-next').disabled = count === 0;
+              document.getElementById('status-question-count').textContent = 'Questions: ' + count;
+              for (const action of document.querySelectorAll('[data-action]'))
+                action.disabled = document.getElementById(action.dataset.action).disabled;
+              for (const action of document.querySelectorAll('[data-exam-view]'))
+                action.disabled = mode !== 'exam' || (action.dataset.examView === 'question-view' && !number);
+            }
+
+            for (const menu of document.querySelectorAll('.menu-bar details')) {
+              menu.addEventListener('toggle', () => {
+                if (!menu.open) return;
+                for (const other of document.querySelectorAll('.menu-bar details[open]'))
+                  if (other !== menu) other.open = false;
+              });
+            }
+            document.addEventListener('click', event => {
+              if (!event.target.closest('.menu-bar') || event.target.closest('.menu-items button'))
+                for (const menu of document.querySelectorAll('.menu-bar details[open]')) menu.open = false;
+            });
+            for (const action of document.querySelectorAll('[data-action]'))
+              action.onclick = () => document.getElementById(action.dataset.action).click();
+            for (const action of document.querySelectorAll('[data-exam-view]'))
+              action.onclick = () => showView(action.dataset.examView);
+            document.getElementById('find-next').onclick = () => {
+              const matches = [...tree.querySelectorAll('.tree-question:not([hidden])')];
+              if (!matches.length) { status.textContent = 'No matching questions.'; return; }
+              const current = matches.findIndex(item => item.hasAttribute('aria-current'));
+              matches[(current + 1) % matches.length].click();
+            };
+            search.addEventListener('keydown', event => {
+              if (event.key === 'Enter') document.getElementById('find-next').click();
+            });
+
             window.showExamQuestion = ({title, number, count, html, newExam, workspace, choices, caseStudy, answerType}) => {
-              addQuestion.hidden = false;
+              showWorkspace('exam', count, number);
               if (workspace) setupWorkspace(workspace, number);
               selectedQuestion = number ? {number, caseStudy, answerType} : null;
               showView(number ? 'question-view' : 'exam-properties');
@@ -1584,11 +1688,11 @@ internal static class TableEditorPage
               examNumber.max = count;
               examNumber.value = number;
               examNavigation.hidden = number === 0;
-              saveExamCopy.hidden = false;
+
               views.querySelector('[data-view="question-view"]').disabled = number === 0;
               showAnswers(choices);
               refreshSelectionProperties();
-              status.textContent = '';
+              status.textContent = 'Ready';
             };
 
             window.examCopySaved = () => {
@@ -1600,7 +1704,10 @@ internal static class TableEditorPage
             };
 
             window.openStandaloneDocument = html => {
-              examNavigation.hidden = saveExamCopy.hidden = explorer.hidden = views.hidden = addQuestion.hidden = true;
+              examNavigation.hidden = views.hidden = true;
+              tree.replaceChildren();
+              search.value = '';
+              showWorkspace('html', 0, 0);
               selectedQuestion = null;
               showView('question-view');
               showAnswers(null);
@@ -1620,7 +1727,7 @@ internal static class TableEditorPage
               for (const field of editors) field.contentEditable = preview ? 'false' : 'true';
               for (const control of [...formatting, ...formatFields]) control.disabled = preview;
               previewButton.setAttribute('aria-pressed', String(preview));
-              previewButton.textContent = preview ? 'Back to editing' : 'Student preview';
+              previewButton.textContent = preview ? 'Back to editing' : 'Preview';
               status.textContent = preview ? 'Student preview · read only' : '';
               if (!preview) focused.focus();
             };
