@@ -116,7 +116,8 @@ internal static class TableEditorPage
             .panel-heading { margin: 0; padding: 12px 14px; background: #e9e1f9 }
 
             #exam-tree { max-height: 45vh; overflow: auto; padding: 8px 8px 10px }
-            #exam-tree summary { cursor: pointer; padding: 5px }
+            #exam-tree summary { cursor: pointer; padding: 5px; border-radius: 6px }
+            #exam-tree summary[aria-current="true"] { background: #e4d9fa; font-weight: 700 }
             .tree-question { display: block; width: 100%; text-align: left; background: transparent; border: 0; margin-top: 2px }
             .tree-question[hidden] { display: none }
             .tree-question[aria-current] { background: #e4d9fa; color: #1b1051; font-weight: 700 }
@@ -202,6 +203,7 @@ internal static class TableEditorPage
               <section class="workspace-card">
                 <h2 class="panel-heading">Exam Explorer</h2>
                 <div class="explorer-actions">
+                  <button type="button" id="add-practice-set" disabled>+ Practice Set</button>
                   <button type="button" data-action="add-question" disabled>+ Question</button>
                 </div>
                 <div class="explorer-find">
@@ -1347,6 +1349,9 @@ internal static class TableEditorPage
             let activeExamView = 'question-view';
             let selectedQuestion = null;
             let practiceSetNames = new Map();
+            let selectedPracticeSet = null;
+            const addPracticeSet = document.getElementById('add-practice-set');
+            addPracticeSet.onclick = () => sendExamAction('add-practice-set');
 
             function refreshSelectionProperties() {
               const question = activeExamView === 'question-view' && selectedQuestion;
@@ -1379,6 +1384,18 @@ internal static class TableEditorPage
             for (const button of views.querySelectorAll('[data-view]'))
               button.onclick = () => showView(button.dataset.view);
 
+            function selectPracticeSet(id) {
+              selectedPracticeSet = practiceSetNames.has(id) ? id : null;
+              for (const group of tree.children) {
+                const summary = group.querySelector('summary');
+                if (selectedPracticeSet && group.dataset.set === selectedPracticeSet)
+                  summary.setAttribute('aria-current', 'true');
+                else summary.removeAttribute('aria-current');
+              }
+              const title = practiceSetNames.get(selectedPracticeSet);
+              addQuestion.title = title ? 'Add question to ' + title : '';
+            }
+
             function setupWorkspace(workspace, number) {
               search.value = '';
               tree.replaceChildren();
@@ -1388,11 +1405,13 @@ internal static class TableEditorPage
               const other = ['Other questions', []];
               workspace.questions.forEach((question, index) =>
                 (groups.get(question.set) ?? other)[1].push({name: question.name || 'Question ' + (index + 1), number: index + 1}));
-              for (const [title, questions] of [...groups.values(), other]) {
-                if (!questions.length) continue;
+              for (const [id, [title, questions]] of [...groups, [null, other]]) {
+                if (!id && !questions.length) continue;
                 const group = document.createElement('details');
+                if (id) group.dataset.set = id;
                 const summary = document.createElement('summary');
                 summary.textContent = title + ' (' + questions.length + ')';
+                summary.onclick = () => selectPracticeSet(id);
                 group.append(summary);
                 group.open = questions.some(question => question.number === number);
                 for (const question of questions) {
@@ -1402,7 +1421,10 @@ internal static class TableEditorPage
                   button.dataset.number = question.number;
                   button.textContent = question.name;
                   button.onclick = () => {
-                    if (question.number === Number(examNavigation.dataset.questionNumber)) showView('question-view');
+                    if (question.number === Number(examNavigation.dataset.questionNumber)) {
+                      selectPracticeSet(id);
+                      showView('question-view');
+                    }
                     else sendExamAction('exam-question/' + question.number);
                   };
                   group.append(button);
@@ -1567,7 +1589,7 @@ internal static class TableEditorPage
                   button.hidden = !!query && !button.textContent.toLowerCase().includes(query) && button.dataset.number !== query;
                   found ||= !button.hidden;
                 }
-                group.hidden = !found;
+                group.hidden = !!query && !found;
                 if (query && found) group.open = true;
               }
             };
@@ -1610,6 +1632,7 @@ internal static class TableEditorPage
               const draftAnswers = answers.hidden ? '' : readAnswers();
               const changedAnswers = draftAnswers !== answerBaseline;
               examNavigation.dataset.examAnswers = changedAnswers ? draftAnswers : '';
+              examNavigation.dataset.practiceSet = selectedPracticeSet ?? '';
               examChanged ||= changedAnswers;
               examNavigation.dataset.examCatalog = catalog ? JSON.stringify(catalog) : '';
               examNavigation.dataset.examProperties = JSON.stringify(Object.fromEntries(propertyFields.map(field =>
@@ -1631,7 +1654,7 @@ internal static class TableEditorPage
               workspaceMode = mode;
               document.getElementById('welcome').hidden = true;
               document.getElementById('save').disabled = mode !== 'html';
-              saveExamCopy.disabled = addQuestion.disabled = mode !== 'exam';
+              saveExamCopy.disabled = addQuestion.disabled = addPracticeSet.disabled = mode !== 'exam';
               previewButton.disabled = mode === 'exam' && number === 0;
               search.disabled = document.getElementById('find-next').disabled = count === 0;
               document.getElementById('status-question-count').textContent = 'Questions: ' + count;
@@ -1666,9 +1689,14 @@ internal static class TableEditorPage
               if (event.key === 'Enter') document.getElementById('find-next').click();
             });
 
-            window.showExamQuestion = ({title, number, count, html, newExam, workspace, choices, caseStudy, answerType}) => {
+            window.showExamQuestion = ({title, number, count, html, newExam, workspace, choices, caseStudy, answerType, addedSetId, addedSetTitle}) => {
               showWorkspace('exam', count, number);
               if (workspace) setupWorkspace(workspace, number);
+              selectPracticeSet(addedSetId ?? catalogQuestions[number - 1]?.set ?? practiceSetNames.keys().next().value);
+              if (addedSetId) {
+                for (const group of tree.children)
+                  if (group.dataset.set === addedSetId) group.open = true;
+              }
               selectedQuestion = number ? {number, caseStudy, answerType} : null;
               showView(number ? 'question-view' : 'exam-properties');
               for (const item of tree.querySelectorAll('.tree-question')) {
@@ -1692,7 +1720,7 @@ internal static class TableEditorPage
               views.querySelector('[data-view="question-view"]').disabled = number === 0;
               showAnswers(choices);
               refreshSelectionProperties();
-              status.textContent = 'Ready';
+              status.textContent = addedSetTitle ? addedSetTitle + ' added. Save an exam copy to keep it.' : 'Ready';
             };
 
             window.examCopySaved = () => {

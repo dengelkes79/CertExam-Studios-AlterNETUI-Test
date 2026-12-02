@@ -95,6 +95,28 @@ internal sealed class BetaExam
         return new BetaExam(null, doc, list);
     }
 
+    internal (string Id, string Title) AddPracticeSet()
+    {
+        var sets = document["PracticeSets"] as JsonArray;
+        if (sets == null)
+        {
+            sets = new JsonArray();
+            document["PracticeSets"] = sets;
+        }
+        var titles = sets.Select(set => set?["Title"]?.GetValue<string>()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        int index = 0;
+        string title;
+        do
+        {
+            index++;
+            title = index <= 26 ? $"Exam {(char)('A' + index - 1)}" : $"Exam {index}";
+        } while (titles.Contains(title));
+
+        string id = Guid.NewGuid().ToString("N");
+        sets.Add(new JsonObject { ["Id"] = id, ["Title"] = title });
+        return (id, title);
+    }
+
     internal int AddQuestion(bool multiple, string? setId)
     {
         var sets = document["PracticeSets"] as JsonArray;

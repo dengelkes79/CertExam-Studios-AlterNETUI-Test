@@ -48,6 +48,7 @@ public partial class MainWindow : Window
             if (url == "https://certexam.invalid/open-exam") App.InvokeIdle(() => Run(OpenExam));
             if (url == "https://certexam.invalid/save-exam-copy") App.InvokeIdle(() => Run(SaveExamCopy));
             if (url == "https://certexam.invalid/new-exam") App.InvokeIdle(() => Run(NewExam));
+            if (url == "https://certexam.invalid/add-practice-set") App.InvokeIdle(() => Run(AddPracticeSet));
             if (url == "https://certexam.invalid/add-question/single") App.InvokeIdle(() => Run(() => AddQuestion(false)));
             if (url == "https://certexam.invalid/add-question/multiple") App.InvokeIdle(() => Run(() => AddQuestion(true)));
             const string questionPrefix = "https://certexam.invalid/exam-question/";
@@ -86,9 +87,17 @@ public partial class MainWindow : Window
     private void AddQuestion(bool multiple)
     {
         if (exam is not { } current) return;
-        CaptureExamQuestion(current);
-        int index = current.AddQuestion(multiple, current.PracticeSetId);
+        string? practiceSet = CaptureExamQuestion(current);
+        int index = current.AddQuestion(multiple, practiceSet ?? current.PracticeSetId);
         ShowExamQuestion(current, index, refreshWorkspace: true);
+    }
+
+    private void AddPracticeSet()
+    {
+        if (exam is not { } current) return;
+        CaptureExamQuestion(current);
+        var added = current.AddPracticeSet();
+        ShowExamQuestion(current, current.Index, refreshWorkspace: true, addedPracticeSet: added);
     }
 
     private void OpenExam()
@@ -116,7 +125,8 @@ public partial class MainWindow : Window
         ShowExamQuestion(exam, index);
     }
 
-    private void ShowExamQuestion(BetaExam current, int index, bool newExam = false, bool refreshWorkspace = false)
+    private void ShowExamQuestion(BetaExam current, int index, bool newExam = false, bool refreshWorkspace = false,
+        (string Id, string Title)? addedPracticeSet = null)
     {
         int previous = current.Index;
         current.Index = index;
@@ -131,6 +141,8 @@ public partial class MainWindow : Window
                 newExam,
                 workspace = newExam || refreshWorkspace ? current.Workspace() : null,
                 choices = current.Choices(),
+                addedSetId = addedPracticeSet?.Id,
+                addedSetTitle = addedPracticeSet?.Title,
                 caseStudy = current.IsCaseStudy,
                 answerType = current.CurrentAnswerType(),
                 html = BuildDocument(content.Question, content.Explanation)
@@ -144,7 +156,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private void CaptureExamQuestion(BetaExam current)
+    private string? CaptureExamQuestion(BetaExam current)
     {
         var page = new HtmlDocument();
         page.LoadHtml(browser.PageSource ?? "");
@@ -173,6 +185,7 @@ public partial class MainWindow : Window
         if (!string.IsNullOrEmpty(catalog) &&
             System.Text.Json.Nodes.JsonNode.Parse(HtmlEntity.DeEntitize(catalog)) is System.Text.Json.Nodes.JsonObject entries)
             current.UpdateCatalog(entries);
+        return page.GetElementbyId("exam-navigation")?.GetAttributeValue("data-practice-set", null);
     }
 
     private sealed record ChoiceDraft(string[] Choices, int[] Correct, bool Multiple, bool Shuffle, int Complexity, string[] Objectives, bool[] PreserveRich);
