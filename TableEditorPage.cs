@@ -106,6 +106,12 @@ internal static class TableEditorPage
               display: inline-grid; place-items: center; width: 29px; height: 29px; padding: 0 }
             .explorer-icon svg { width: 16px; height: 16px; pointer-events: none }
             .explorer-find input { flex: 1; width: 0; min-width: 90px; cursor: text }
+            #question-tabs { display: flex; flex: 0 0 auto; flex-wrap: wrap; gap: 3px;
+              padding: 0 5px 4px; background: #f4eff9; border-top: 1px solid #c9bfdc }
+            #question-tabs [role="tab"] { margin-top: -1px; padding: 5px 12px; border-radius: 0 0 6px 6px;
+              border: 1px solid #c9bfdc; background: #e9e1f9 }
+            #question-tabs [aria-selected="true"] { border-top-color: white; color: #281852;
+              background: white; font-weight: 600 }
             .status-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0;
               padding: 5px 12px; border-top: 1px solid #e2ddeb; background: #fdfcfe; color: #505970; font-size: 12px }
             .status-bar > span + span { border-left: 1px solid #e2ddeb; margin-left: 9px; padding-left: 9px }
@@ -141,7 +147,6 @@ internal static class TableEditorPage
             #explorer { display: flex; flex-direction: column; gap: 8px; min-height: 0 }
             #explorer > section:first-child { flex: 3 0 auto; min-height: 195px }
             #explorer-details { flex: 2 0 auto; min-height: 145px }
-            #exam-content { min-height: 100%; }
             .workspace-card { border: 1px solid #e2ddeb; border-radius: 12px; background: white; overflow: hidden }
             .panel-heading { margin: 0; padding: 12px 14px; background: #e9e1f9 }
             .pane-header { display: flex; align-items: center; justify-content: space-between; gap: 4px; background: #e9e1f9 }
@@ -211,7 +216,12 @@ internal static class TableEditorPage
             #assign-objectives { margin-bottom: 8px }
             #objective-options { max-height: 200px; overflow: auto }
             #objective-options label { display: flex; gap: 6px; margin: 6px 0 }
-            #exam-content { min-width: 0; padding: 16px }
+            #exam-content { display: flex; flex-direction: column; min-width: 0; min-height: 0 }
+            #exam-view-scroll { flex: 1 1 auto; min-height: 0; padding: 16px }
+            @media (min-width: 701px) {
+              body:has(> #workspace) { height: 100dvh; overflow: hidden }
+              #exam-view-scroll, #workspace > #explorer { overflow: auto }
+            }
             #exam-views { margin-bottom: 12px; display: flex; flex-wrap: wrap; gap: 6px }
             #exam-views[hidden] { display: none }
             #exam-views button[aria-pressed="true"] { background: #38268d; color: white }
@@ -402,6 +412,7 @@ internal static class TableEditorPage
             </aside>
             <button type="button" id="sidebar-resize" aria-label="Resize sidebar width"></button>
             <section id="exam-content" class="workspace-card">
+              <div id="exam-view-scroll">
               <section id="welcome" aria-labelledby="welcome-title">
                 <div>
                   <h1 id="welcome-title">CertExam Studio</h1>
@@ -411,7 +422,6 @@ internal static class TableEditorPage
               </section>
               <nav id="exam-views" aria-label="Exam views" hidden>
                 <button type="button" data-view="question-view">Question</button>
-                <button type="button" id="preview" aria-pressed="false" disabled>Student Preview</button>
                 <button type="button" data-view="exam-properties">Properties</button>
                 <button type="button" data-view="exam-sections">Sections</button>
               </nav>
@@ -449,7 +459,9 @@ internal static class TableEditorPage
                 <button type="button" id="manage-catalog">Manage sections and objectives…</button>
                 <table><thead><tr><th scope="col">Name</th><th scope="col">Questions</th></tr></thead><tbody></tbody></table>
               </section>
-              <section id="question-view" hidden>
+              <section id="question-view" role="tabpanel" aria-labelledby="edit-question-tab" hidden>
+                <div id="student-question-preview" hidden></div>
+                <div id="question-authoring">
             <form id="exam-navigation" hidden>
               <strong id="exam-title"></strong>
               <label for="exam-number">Question</label>
@@ -506,12 +518,43 @@ internal static class TableEditorPage
                 aria-labelledby="explanation-heading"></div>
               <button type="button" class="editor-resize-edge" aria-label="Resize Explanation height"></button>
             </div>
+                </div>
               </section>
+              </div>
+              <div id="question-tabs" role="tablist" aria-label="Question editor views" hidden>
+                <button type="button" id="edit-question-tab" role="tab" aria-selected="true" aria-controls="question-view">Question and Answer</button>
+                <button type="button" id="preview" role="tab" aria-selected="false" aria-controls="question-view" tabindex="-1" disabled>Student Preview</button>
+              </div>
             </section>
           </main>
           <footer class="status-bar" aria-label="Workspace status">
             <span id="status" role="status">Ready</span><span id="status-question-count">Questions: 0</span><span>CertExam Studio</span>
           </footer>
+          <template id="student-question-template">
+            <style>:host{display:block;font:16px system-ui,sans-serif;color:#17213b;background:#fff;margin:12px;overflow-wrap:anywhere}p{margin:0 0 .55em}span,p{white-space:pre-wrap}table{border-collapse:collapse;max-width:100%}td{vertical-align:top;padding:.2em .45em}img{max-width:100%;height:auto;vertical-align:middle}img[height]{object-fit:contain}ol,ul{margin-top:.2em}header{margin:-12px -12px 0;padding:16px 24px;background:#2f266e;color:white}header strong{font-size:26px}main{padding:4px 12px 24px}h1{font-size:26px;margin-bottom:6px}fieldset{border:0;padding:12px 0;margin:0}legend{font-weight:600}.choice{display:flex;align-items:flex-start;padding:5px 0}.choice input{margin:4px 10px 0 0}.choice section,.choice p{display:inline;margin:0}.training-score{font-weight:700;color:#2f266e}.choice.correct{color:#176339;background:#eef8f0}.choice.incorrect{color:#9a2c29;background:#fff0ee}.answer-panel{margin-top:18px;padding:16px;border:1px solid #e3d9ad;background:#fff9e1}.answer-panel h2{margin:0 0 10px;font-size:20px}.answer-panel .explanation{white-space:pre-wrap}
+              main{padding-top:16px}
+              .exam-title[hidden]{display:none}
+              .preview-actions{display:flex;gap:12px;align-items:center;margin-top:12px}
+              .preview-actions button{font:inherit;padding:6px 12px}
+              .answer-panel[hidden], fieldset[hidden], .preview-actions[hidden]{display:none}
+            </style>
+            <header><strong>CertExam Studio</strong><br>Student Edition</header>
+            <main>
+              <p class="exam-title"></p>
+              <div class="stem"></div>
+              <fieldset><legend>Select an answer</legend></fieldset>
+              <div class="preview-actions">
+                <label><input type="checkbox"> Flag for review</label>
+                <button type="button">Show answer</button>
+              </div>
+              <section class="answer-panel" hidden>
+                <h2>Answer and explanation</h2>
+                <p><strong>Your answer</strong> <span class="selected"></span></p>
+                <p><strong>Correct answer</strong> <span class="correct-letters"></span></p>
+                <div class="explanation"></div>
+              </section>
+            </main>
+          </template>
           <div id="explorer-menu" role="group" aria-label="Explorer actions" hidden>
             <button type="button" data-context="copy">Copy Question</button>
             <button type="button" data-context="paste">Paste Question</button>
@@ -642,6 +685,8 @@ internal static class TableEditorPage
             const editors = [editor, explanation];
             const status = document.getElementById('status');
             const previewButton = document.getElementById('preview');
+            const editQuestionTab = document.getElementById('edit-question-tab');
+            const questionTabs = document.getElementById('question-tabs');
             const formatting = Array.from(document.querySelectorAll('[data-command]'));
             const formatFields = Array.from(document.querySelectorAll('[data-format]'));
             let focused = editor;
@@ -879,6 +924,11 @@ internal static class TableEditorPage
             }
 
             window.pasteEditorText = text => document.execCommand('insertText', false, text);
+            window.pasteEditorHtml = (html, text) => {
+              if (preview) return;
+              restoreMenuSelection();
+              if (!insertClipboardHtml(html) && text) window.pasteEditorText(text);
+            };
 
             for (const control of fontActions) {
               const command = control.dataset.menuFormat;
@@ -1113,9 +1163,17 @@ internal static class TableEditorPage
             document.getElementById('save').onclick = () => { window.location.href = 'https://certexam.invalid/save'; };
             previewButton.onclick = () => {
               if (preview) return;
-              showView('question-view');
+              if (activeExamView !== 'question-view') showView('question-view');
               window.togglePreview();
             };
+            editQuestionTab.onclick = () => { if (preview) window.togglePreview(); };
+            questionTabs.addEventListener('keydown', event => {
+              if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+              event.preventDefault();
+              const tab = event.key === 'Home' ? editQuestionTab : event.key === 'End' ? previewButton :
+                event.target === previewButton ? editQuestionTab : previewButton;
+              if (!tab.disabled) { tab.focus(); tab.click(); }
+            });
             const fontField = document.querySelector('[data-format="fontName"]');
             const sizeField = document.querySelector('[data-format="fontSize"]');
             const colorField = document.querySelector('[data-format="foreColor"]');
@@ -1514,7 +1572,9 @@ internal static class TableEditorPage
               return text;
             }
 
+            let previewChoiceHtml = [];
             function showAnswers(choices) {
+              previewChoiceHtml = choices?.previewHtml ?? [];
               answerOptions.replaceChildren();
               answers.hidden = !choices;
               if (!choices) {
@@ -1937,6 +1997,7 @@ internal static class TableEditorPage
             function showView(id) {
               if (preview) window.togglePreview();
               activeExamView = id;
+              questionTabs.hidden = id !== 'question-view';
               caseView.hidden = id !== 'case-view';
               if (id !== 'question-view' && id !== 'case-view') examRoot.setAttribute('aria-current', 'true');
               else examRoot.removeAttribute('aria-current');
@@ -2637,8 +2698,78 @@ internal static class TableEditorPage
               window.openDocument(html);
             };
 
+            const studentPreview = document.getElementById('student-question-preview');
+            const studentView = studentPreview.attachShadow({mode: 'open'});
+            const authoringView = document.getElementById('question-authoring');
+            studentView.addEventListener('click', openPreviewLink);
+
+            function renderStudentPreview() {
+              studentView.replaceChildren(document.getElementById('student-question-template').content.cloneNode(true));
+              const title = studentView.querySelector('.exam-title');
+              title.textContent = workspaceMode === 'exam' ? document.getElementById('exam-title').textContent : '';
+              title.hidden = !title.textContent;
+              studentView.querySelector('.stem').append(...[...editor.childNodes].map(node => node.cloneNode(true)));
+
+              const fieldset = studentView.querySelector('fieldset');
+              const actions = studentView.querySelector('.preview-actions');
+              const answerPanel = studentView.querySelector('.answer-panel');
+              const choices = JSON.parse(readAnswers());
+              fieldset.hidden = answers.hidden;
+              actions.hidden = answers.hidden && !explanation.textContent.trim() && !explanation.children.length;
+              const letter = index => String.fromCharCode(65 + index);
+              choices.Choices.forEach((choice, index) => {
+                if (!choice.trim() && !previewChoiceHtml[index]) return;
+                const label = document.createElement('label');
+                label.className = 'choice';
+                const input = document.createElement('input');
+                input.type = choices.Multiple ? 'checkbox' : 'radio';
+                input.name = 'response';
+                input.value = index;
+                const text = document.createElement('div');
+                const prefix = document.createElement('b');
+                prefix.textContent = letter(index) + '. ';
+                text.append(prefix);
+                if (previewChoiceHtml[index]) text.append(...cleanMarkup(previewChoiceHtml[index]).childNodes);
+                else text.append(choice);
+                label.append(input, text);
+                fieldset.append(label);
+              });
+              actions.querySelector('button').onclick = event => {
+                const picked = [];
+                for (const input of fieldset.querySelectorAll('input')) {
+                  const index = Number(input.value);
+                  if (input.checked) picked.push(letter(index));
+                  if (choices.Correct.includes(index)) input.parentElement.classList.add('correct');
+                  else if (input.checked) input.parentElement.classList.add('incorrect');
+                  input.disabled = true;
+                }
+                answerPanel.querySelector('.selected').textContent = picked.join(', ') || 'Unanswered';
+                answerPanel.querySelector('.correct-letters').textContent = choices.Correct.map(letter).join(', ') || 'None';
+                const notes = answerPanel.querySelector('.explanation');
+                if (explanation.hasChildNodes()) notes.append(...[...explanation.childNodes].map(node => node.cloneNode(true)));
+                else notes.textContent = 'No explanation was provided.';
+                answerPanel.hidden = false;
+                event.currentTarget.textContent = 'Answer shown';
+                event.currentTarget.disabled = true;
+                answerPanel.scrollIntoView({block: 'nearest'});
+              };
+            }
+
+            function openPreviewLink(event) {
+              const link = event.target.closest('a[href]');
+              if (!link) return;
+              event.preventDefault();
+              const href = webAddress(link.getAttribute('href') || '');
+              if (href) window.location.href = 'https://certexam.invalid/open-link?url=' + encodeURIComponent(href);
+            }
+
             window.togglePreview = () => {
               preview = !preview;
+              if (preview) renderStudentPreview();
+              else studentView.replaceChildren();
+              authoringView.hidden = preview;
+              studentPreview.hidden = !preview;
+              if (preview) document.getElementById('exam-view-scroll').scrollTop = 0;
               answers.toggleAttribute('data-preview', preview);
               refreshSelectionProperties();
               document.getElementById('answer-instructions').hidden = preview;
@@ -2646,27 +2777,28 @@ internal static class TableEditorPage
               selectImage(null);
               for (const field of editors) field.contentEditable = preview ? 'false' : 'true';
               refreshFormattingControls();
-              previewButton.setAttribute('aria-pressed', String(preview));
-              views.querySelector('[data-view="question-view"]')
-                .setAttribute('aria-pressed', String(!preview && activeExamView === 'question-view'));
-              status.textContent = preview ? 'Student preview · read only' : '';
-              if (!preview) focused.focus();
+              previewButton.setAttribute('aria-selected', String(preview));
+              editQuestionTab.setAttribute('aria-selected', String(!preview));
+              previewButton.tabIndex = preview ? 0 : -1;
+              editQuestionTab.tabIndex = preview ? -1 : 0;
+              document.getElementById('question-view').setAttribute('aria-labelledby',
+                preview ? previewButton.id : editQuestionTab.id);
+              status.textContent = preview ? 'Student preview' : '';
+              if (!preview && !questionTabs.contains(document.activeElement)) focused.focus();
             };
 
-            function pasteContent(event) {
-
-              const html = event.clipboardData && event.clipboardData.getData('text/html');
-              if (!html) return;
+            function insertClipboardHtml(html) {
               const clean = cleanMarkup(html);
+              if (!clean.hasChildNodes() || !document.execCommand('insertHTML', false, clean.innerHTML)) return false;
+              dirty = true;
               const count = clean.querySelectorAll('table').length;
-              if (!clean.hasChildNodes()) return;
-              event.preventDefault();
-              if (document.execCommand('insertHTML', false, clean.innerHTML)) {
-                dirty = true;
-                if (count) status.textContent = 'Pasted ' + count + (count === 1 ? ' editable table.' : ' editable tables.');
-              } else {
-                status.textContent = 'The editor could not paste the formatted content.';
-              }
+              if (count) status.textContent = 'Pasted ' + count + (count === 1 ? ' editable table.' : ' editable tables.');
+              return true;
+            }
+
+            function pasteContent(event) {
+              const html = event.clipboardData?.getData('text/html');
+              if (html && insertClipboardHtml(html)) event.preventDefault();
             }
 
             for (const field of editors) {

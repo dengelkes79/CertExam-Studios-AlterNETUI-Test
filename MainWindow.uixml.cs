@@ -104,7 +104,7 @@ public partial class MainWindow : Window
             if (url == "https://certexam.invalid/save") App.InvokeIdle(() => Run(SaveDocument));
             if (url.StartsWith(OpenLinkPrefix, StringComparison.Ordinal))
                 App.InvokeIdle(() => Run(() => OpenWebLink(url[OpenLinkPrefix.Length..])));
-            if (url == "https://certexam.invalid/paste") App.InvokeIdle(() => Run(browser.Paste));
+            if (url == "https://certexam.invalid/paste") App.InvokeIdle(() => Run(PasteFormatted));
             if (url == "https://certexam.invalid/paste-plain") App.InvokeIdle(() => Run(() =>
             {
                 if (Clipboard.GetText() is { Length: > 0 } text)
@@ -154,6 +154,37 @@ public partial class MainWindow : Window
             return;
 
         using var process = Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
+    }
+
+    private void PasteFormatted()
+    {
+        string? html = Clipboard.GetData(DataFormats.Html) switch
+        {
+            string text => text,
+            byte[] bytes => System.Text.Encoding.UTF8.GetString(bytes),
+            _ => null
+        };
+        if (string.IsNullOrWhiteSpace(html) && OperatingSystem.IsWindows())
+            html = WindowsHtmlClipboard.Read();
+        if (string.IsNullOrWhiteSpace(html))
+        {
+            browser.Paste();
+            return;
+        }
+
+        // Windows CF_HTML can prefix the markup with offsets and a source URL.
+        html = html.Trim('\uFEFF', '\0', '\r', '\n', ' ');
+        if (html.StartsWith("Version:", StringComparison.OrdinalIgnoreCase))
+        {
+            int markup = html.IndexOf('<');
+            if (markup >= 0) html = html[markup..];
+            else
+            {
+                browser.Paste();
+                return;
+            }
+        }
+        browser.RunScriptAsync($"window.pasteEditorHtml({JsonSerializer.Serialize(html)}, {JsonSerializer.Serialize(Clipboard.GetText())});", null);
     }
 
     private void CloseExam()

@@ -452,7 +452,12 @@ internal sealed class BetaExam
             objectives = item["ObjectiveIds"],
             values = item["Choices"],
             correct = item["Correct"],
-            rich = (item["ChoiceRich"] as JsonArray)?.Select(value => (value?.GetValue<string>()?.Length ?? 0) > 0)
+            rich = (item["ChoiceRich"] as JsonArray)?.Select(value => (value?.GetValue<string>()?.Length ?? 0) > 0),
+            previewHtml = (item["ChoiceRich"] as JsonArray)?.Select(value =>
+            {
+                string? encoded = value?.GetValue<string>();
+                return string.IsNullOrEmpty(encoded) ? null : ExamRichReader.Fragment(Convert.FromBase64String(encoded), "");
+            })
         };
     }
 
