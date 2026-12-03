@@ -2,7 +2,9 @@ using Alternet.UI;
 using HtmlAgilityPack;
 using System;
 using System.Diagnostics;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 
 namespace CertExam_Studios_AlterNETUI_Test;
@@ -13,11 +15,22 @@ public partial class MainWindow : Window
     private const string OpenLinkPrefix = "https://certexam.invalid/open-link?url=";
     private readonly WebBrowser browser = new("about:blank") { Dock = DockStyle.Fill, HasBorder = false };
     private BetaExam? exam;
+    private static readonly List<MainWindow> designerWindows = new();
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<BetaExam, RecoveryPath> recoveryPaths = new();
+    private sealed record RecoveryPath(string FileName);
+    private sealed record AutosaveSettings(bool Enabled, int Minutes);
+    private static string AutosaveDirectory => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "CertExamStudio", "DesignerBeta", "Recovery");
+    private static string AutosaveSettingsPath => Path.Combine(Path.GetDirectoryName(AutosaveDirectory)!, "autosave.json");
     private static BetaExam.PracticeSetClip? copiedPracticeSet;
 
     public MainWindow()
     {
         InitializeComponent();
+        InitializeDetachedPanes();
+        designerWindows.Add(this);
+        Closed += (_, _) => designerWindows.Remove(this);
         Title = "CertExam Studio";
         Width = 1080;
         Height = 780;
@@ -34,7 +47,12 @@ public partial class MainWindow : Window
                 loadingDocument = true;
                 var (width, height) = ReadPaneLayout();
                 string layout = $"restorePaneSizes({width}, {height});";
-                browser.NavigateToString(TableEditorPage.Html.Replace("restorePaneSizes(0, 0);", layout), "about:blank");
+                var autosave = ReadAutosaveSettings();
+                string autosaveScript = $"configureAutosave({(autosave.Enabled ? "true" : "false")}, {autosave.Minutes});";
+                string html = TableEditorPage.Html.Replace("restorePaneSizes(0, 0);", layout)
+                    .Replace("configureAutosave(false, 5);", autosaveScript)
+                    .Replace("</script>", $"window.showRecentExams({JsonSerializer.Serialize(ReadRecentExams())});</script>");
+                browser.NavigateToString(html, "about:blank");
             });
         };
         browser.Navigating += (_, args) =>
@@ -47,6 +65,7 @@ public partial class MainWindow : Window
                 return;
             }
             args.Cancel = true;
+            if (HandlePaneNavigation(url)) return;
             const string panePrefix = "https://certexam.invalid/pane-layout/";
             if (url.StartsWith(panePrefix, StringComparison.Ordinal))
             {
@@ -55,9 +74,20 @@ public partial class MainWindow : Window
             }
             if (url == "https://certexam.invalid/open") App.InvokeIdle(() => Run(OpenDocument));
             if (url == "https://certexam.invalid/new-window") App.InvokeIdle(() => Run(() => new MainWindow().Show()));
-            if (url == "https://certexam.invalid/open-exam") App.InvokeIdle(() => Run(OpenExam));
+            if (url == "https://certexam.invalid/open-exam") App.InvokeIdle(() => Run(() => OpenExam()));
+            const string recentPrefix = "https://certexam.invalid/recent-exam/";
+            if (url.StartsWith(recentPrefix, StringComparison.Ordinal))
+                App.InvokeIdle(() => Run(() => OpenRecentExam(Uri.UnescapeDataString(url[recentPrefix.Length..]))));
             if (url == "https://certexam.invalid/save-exam-copy") App.InvokeIdle(() => Run(SaveExamCopy));
+            if (url == "https://certexam.invalid/autosave") App.InvokeIdle(AutosaveExam);
+            if (url == "https://certexam.invalid/open-recovery") App.InvokeIdle(() => Run(() => OpenExam(AutosaveDirectory)));
+            const string autosavePrefix = "https://certexam.invalid/autosave-settings/";
+            if (url.StartsWith(autosavePrefix, StringComparison.Ordinal))
+                App.InvokeIdle(() => Run(() => SaveAutosaveSettings(url[autosavePrefix.Length..])));
+            if (url == "https://certexam.invalid/print-exam") App.InvokeIdle(() => Run(PrintExam));
             if (url == "https://certexam.invalid/new-exam") App.InvokeIdle(() => Run(NewExam));
+            if (url == "https://certexam.invalid/close-exam") App.InvokeIdle(CloseExam);
+            if (url == "https://certexam.invalid/exit") App.InvokeIdle(ExitDesigner);
             if (url == "https://certexam.invalid/add-practice-set") App.InvokeIdle(() => Run(AddPracticeSet));
             const string casePrefix = "https://certexam.invalid/case/";
             if (url.StartsWith(casePrefix, StringComparison.Ordinal))
@@ -124,6 +154,31 @@ public partial class MainWindow : Window
             return;
 
         using var process = Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
+    }
+
+    private void CloseExam()
+    {
+        if (exam == null) return;
+        exam = null;
+        browser.RunScriptAsync("window.closeExam();", null);
+    }
+
+    private void ExitDesigner()
+    {
+        if (designerWindows.Count <= 1)
+        {
+            Close();
+            return;
+        }
+
+        MessageBox.Show("Exit all Designer windows? Unsaved changes in other windows will be discarded.",
+            "CertExam Studio Designer", MessageBoxButtons.YesNo, MessageBoxDefaultButton.Button2, result =>
+            {
+                if (result.Result != DialogResult.Yes) return;
+                var windows = designerWindows.ToArray();
+                for (int index = windows.Length - 1; index >= 0; index--)
+                    windows[index].Close();
+            });
     }
 
     private void NewExam()
@@ -266,20 +321,73 @@ public partial class MainWindow : Window
         ShowExamQuestion(current, index, refreshWorkspace: true);
     }
 
-    private void OpenExam()
+    private static AutosaveSettings ReadAutosaveSettings()
+    {
+        try
+        {
+            if (File.Exists(AutosaveSettingsPath) &&
+                JsonSerializer.Deserialize<AutosaveSettings>(File.ReadAllText(AutosaveSettingsPath)) is { } saved)
+                return saved with { Minutes = Math.Clamp(saved.Minutes, 1, 30) };
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException) { }
+        return new AutosaveSettings(false, 5);
+    }
+
+    private static void SaveAutosaveSettings(string value)
+    {
+        if (value.Split('/') is not [string enabled, string interval] ||
+            !int.TryParse(interval, out int minutes) || minutes is < 1 or > 30) return;
+        Directory.CreateDirectory(AutosaveDirectory);
+        File.WriteAllText(AutosaveSettingsPath, JsonSerializer.Serialize(new AutosaveSettings(enabled == "1", minutes)));
+    }
+
+    private void AutosaveExam()
+    {
+        if (exam is not { } current) return;
+        try
+        {
+            CaptureExamQuestion(current);
+            Directory.CreateDirectory(AutosaveDirectory);
+            var recovery = recoveryPaths.GetValue(current, draft =>
+            {
+                string title = string.Join("_", draft.Title.Split(Path.GetInvalidFileNameChars())).TrimEnd(' ', '.');
+                if (title.Length > 80) title = title[..80];
+                return new RecoveryPath(Path.Combine(AutosaveDirectory, $"{title} - {Guid.NewGuid():N}.cesx"));
+            });
+            current.SaveCopy(recovery.FileName, recovery: true);
+            browser.RunScriptAsync("window.examAutosaved();", null);
+        }
+        catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException
+            or Microsoft.Data.Sqlite.SqliteException or JsonException or ArgumentException)
+        {
+            browser.RunScriptAsync("window.examAutosaved(" + JsonSerializer.Serialize(error.Message) + ");", null);
+        }
+    }
+
+    private void OpenExam(string? initialDirectory = null)
     {
         var dialog = new OpenFileDialog { Filter = "CertExam Studio Exam (*.cesx)|*.cesx" };
+        if (initialDirectory != null)
+        {
+            Directory.CreateDirectory(initialDirectory);
+            var copies = new DirectoryInfo(initialDirectory).GetFiles("*.cesx");
+            if (copies.Length == 0)
+            {
+                dialog.Dispose();
+                MessageBox.Show("There are no Auto Save recovery copies yet.", "CertExam Studio Designer");
+                return;
+            }
+            var latest = copies[0];
+            foreach (var copy in copies)
+                if (copy.LastWriteTimeUtc > latest.LastWriteTimeUtc) latest = copy;
+            dialog.FileName = latest.FullName;
+        }
         dialog.ShowAsync(this, accepted => App.InvokeIdle(() =>
         {
             using (dialog)
             {
                 if (!accepted || dialog.FileName is not { Length: > 0 } path) return;
-                Run(() =>
-                {
-                    var opened = BetaExam.Open(path);
-                    ShowExamQuestion(opened, opened.Count > 0 ? 0 : -1, newExam: true);
-                    exam = opened;
-                });
+                Run(() => LoadExam(path, remember: initialDirectory == null));
             }
         }));
     }
@@ -365,6 +473,104 @@ public partial class MainWindow : Window
 
     private sealed record ChoiceDraft(string[] Choices, int[] Correct, bool Multiple, bool Shuffle, int Complexity, string[] Objectives, bool[] PreserveRich);
 
+    private void PrintExam()
+    {
+        if (exam is not { Count: > 0 } current) return;
+        CaptureExamQuestion(current);
+        var page = new HtmlDocument();
+        page.LoadHtml(browser.PageSource ?? "");
+        var value = page.GetElementbyId("exam-navigation")?.GetAttributeValue("data-print-options", "");
+        if (string.IsNullOrEmpty(value) ||
+            JsonSerializer.Deserialize<ExamPrintOptions>(HtmlEntity.DeEntitize(value)) is not { } options)
+            throw new IOException("Choose the exam print options and try again.");
+
+        string jobName = current.PrintJobName(options);
+        string safeName = string.Join("_", jobName.Split(Path.GetInvalidFileNameChars()));
+        if (safeName.Length > 120) safeName = safeName[..120];
+        string html = current.BuildPrintDocument(options);
+        var directory = Directory.CreateTempSubdirectory("CertExam-Print-");
+        string path = Path.Combine(directory.FullName, safeName + ".html");
+        File.WriteAllText(path, html);
+        var documentUri = new Uri(path);
+        var dialog = new Window { Title = "Print / Export PDF — " + jobName, Width = 900, Height = 700, Layout = LayoutStyle.Dock };
+        var viewer = new WebBrowser("about:blank") { Dock = DockStyle.Fill, HasBorder = false, ContextMenuEnabled = false };
+        bool started = false;
+        bool IsPrintDocument(string? url) => Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri == documentUri;
+        viewer.Navigating += (_, args) =>
+        {
+            if (args.Url == "https://certexam.invalid/native-print")
+            {
+                args.Cancel = true;
+                App.InvokeIdle(() => Run(viewer.Print));
+                return;
+            }
+            if (args.Url != "about:blank" && !IsPrintDocument(args.Url))
+                args.Cancel = true;
+        };
+        viewer.Loaded += (_, args) =>
+        {
+            if (!started)
+            {
+                started = true;
+                App.InvokeIdle(() => viewer.Navigate(documentUri));
+            }
+        };
+        dialog.Children.Add(viewer);
+        dialog.ShowDialogAsync(this, _ => App.InvokeIdle(() =>
+        {
+            dialog.Dispose();
+            try { File.Delete(path); directory.Delete(); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }));
+    }
+
+    private static string RecentExamsPath => Path.Combine(Path.GetDirectoryName(PaneLayoutPath)!, "recent-exams.json");
+    private static StringComparer RecentPathComparer => OperatingSystem.IsWindows()
+        ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+
+    private static string[] ReadRecentExams()
+    {
+        try
+        {
+            if (File.Exists(RecentExamsPath))
+                return JsonSerializer.Deserialize<string[]>(File.ReadAllText(RecentExamsPath))?
+                    .Where(path => !string.IsNullOrWhiteSpace(path) && Path.IsPathFullyQualified(path) &&
+                        string.Equals(Path.GetExtension(path), ".cesx", StringComparison.OrdinalIgnoreCase))
+                    .Distinct(RecentPathComparer).Take(8).ToArray() ?? [];
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException) { }
+        return [];
+    }
+
+    private static void RememberExam(string path)
+    {
+        if (!string.Equals(Path.GetExtension(path), ".cesx", StringComparison.OrdinalIgnoreCase)) return;
+        string[] paths = ReadRecentExams().Prepend(Path.GetFullPath(path)).Distinct(RecentPathComparer).Take(8).ToArray();
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(RecentExamsPath)!);
+            File.WriteAllText(RecentExamsPath, JsonSerializer.Serialize(paths));
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+        string script = $"window.showRecentExams({JsonSerializer.Serialize(paths)});";
+        foreach (var window in designerWindows)
+            window.browser.RunScriptAsync(script, null);
+    }
+
+    private void OpenRecentExam(string path)
+    {
+        if (ReadRecentExams().Contains(path, RecentPathComparer)) LoadExam(path, remember: true);
+    }
+
+    private void LoadExam(string path, bool remember)
+    {
+        var opened = BetaExam.Open(path);
+        ShowExamQuestion(opened, opened.Count > 0 ? 0 : -1, newExam: true);
+        exam = opened;
+        if (remember) RememberExam(path);
+    }
+
     private void SaveExamCopy()
     {
         if (exam is not { } current) return;
@@ -382,6 +588,7 @@ public partial class MainWindow : Window
                 Run(() =>
                 {
                     current.SaveCopy(path);
+                    RememberExam(path);
                     browser.RunScriptAsync("window.examCopySaved();", null);
                 });
             }

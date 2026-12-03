@@ -7,6 +7,9 @@ using Microsoft.Data.Sqlite;
 
 namespace CertExam_Studios_AlterNETUI_Test;
 
+internal sealed record ExamPrintOptions(string[] Sets, string[] Cases, bool SelectedOnly,
+    bool Properties, bool Description, bool Sections, bool Exhibits, bool Answers, bool Explanations, string Footer);
+
 internal sealed class BetaExam
 {
     private readonly JsonObject document;
@@ -538,7 +541,173 @@ internal sealed class BetaExam
         return ExamRichReader.Fragment(string.IsNullOrEmpty(encoded) ? null : Convert.FromBase64String(encoded), plain);
     }
 
-    internal void SaveCopy(string destination)
+    internal string PrintJobName(ExamPrintOptions options)
+    {
+        var parts = new List<string> { string.IsNullOrWhiteSpace(Title) ? "Untitled Exam" : Title.Trim() };
+        if (document["Number"]?.GetValue<string>()?.Trim() is { Length: > 0 } number)
+            parts.Add(number);
+
+        var practiceSets = Entries("PracticeSets").ToList();
+        bool singleQuestion = options.SelectedOnly && Index >= 0;
+        string? setId = null;
+        if (singleQuestion)
+            setId = IsCaseStudy ? null : PracticeSetId;
+        else if (options.Sets is [string selectedSet] && options.Cases.Length == 0 &&
+                 (practiceSets.Count > 1 || Entries("CaseStudies").Any() ||
+                  questions.Any(item => string.IsNullOrEmpty(item?["PracticeSetId"]?.GetValue<string>()))))
+            setId = selectedSet;
+
+        int position = string.IsNullOrEmpty(setId) ? -1 :
+            practiceSets.FindIndex(set => set["Id"]?.GetValue<string>() == setId);
+        if (position >= 0) parts.Add($"Practice Set {position + 1}");
+        if (singleQuestion) parts.Add($"question {Index + 1}");
+
+        string name = string.Join("_", parts);
+        return new string(name.Select(character => char.IsControl(character) || "<>:\"/\\|?*".Contains(character)
+            ? '_' : character).ToArray()).TrimEnd(' ', '.');
+    }
+
+    internal string BuildPrintDocument(ExamPrintOptions options)
+    {
+        var output = new System.Text.StringBuilder("""
+            <!doctype html><html lang="en"><head><meta charset="utf-8">
+            <meta name="viewport" content="width=device-width,initial-scale=1">
+            <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'">
+            <title>@@PRINT_JOB_NAME@@</title>
+            <style>
+            html{color:#19152a;font:16px "Segoe UI",sans-serif}body{max-width:850px;margin:24px auto;padding:0 20px}
+            h1,h2{color:#30206e}h1{margin-bottom:4px}h2{font-size:1.2rem}
+            p{margin:0 0 .6em}img{max-width:100%;height:auto;vertical-align:middle}table{border-collapse:collapse;max-width:100%}
+            th,td{border:1px solid #aaa;padding:4px 7px;overflow-wrap:anywhere}ol{padding-left:2em}li{margin:.35em 0}
+            article{margin:1em 0 1.5em;border-top:1px solid #d9d4e6;break-inside:avoid}
+            article h2{break-after:avoid}section{overflow-wrap:anywhere}
+            .print-toolbar{position:sticky;top:0;z-index:1;background:#fff;border-bottom:1px solid #e2ddeb;padding:12px 0}
+            .print-command{display:inline-block;background:#38268d;color:#fff;border-radius:8px;padding:9px 15px;text-decoration:none;font-weight:600}
+            .print-command:hover{background:#2d1d73}
+            @page{margin:16mm;@top-center{content:""}@bottom-center{content:""}}
+            @media print{.print-toolbar{display:none}body{max-width:none;margin:0;padding:0;font-size:11pt}h1,h2{color:inherit}}
+            </style></head><body><div class="print-toolbar"><a class="print-command" href="https://certexam.invalid/native-print">Print / Export PDF…</a></div>
+            """);
+        static string Encode(string? value) => System.Net.WebUtility.HtmlEncode(value ?? "");
+        static string? Value(JsonObject item, string key) => item[key]?.GetValue<string>();
+        output.Replace("@@PRINT_JOB_NAME@@", Encode(PrintJobName(options)));
+        output.Append("<h1>").Append(Encode(Title)).Append("</h1>");
+        if (Value(document, "Number") is { Length: > 0 } number)
+            output.Append("<p>").Append(Encode(number)).Append("</p>");
+        if (options.Properties)
+        {
+            output.Append("<p>Version ").Append(Encode(Value(document, "Version")))
+                .Append(" · Passing score ").Append(Encode(Value(document, "PassingScore")))
+                .Append(" · Time limit ").Append(Encode(Value(document, "TimeLimit"))).Append(" min</p>");
+        }
+        if (options.Description && Value(document, "Description") is { Length: > 0 } description)
+            output.Append(ExamRichReader.Fragment(null, description));
+
+        if (options.Sections)
+        {
+            foreach (var section in Entries("Sections"))
+            {
+                string? title = Value(section, "Title");
+                output.Append("<section><h2>").Append(Encode(title)).Append("</h2>");
+                foreach (var objective in Entries("Objectives").Where(item => Value(item, "Section") == title))
+                    output.Append("<p>").Append(Encode(Value(objective, "Code"))).Append(" ")
+                        .Append(Encode(Value(objective, "Title"))).Append("</p>");
+                output.Append("</section>");
+            }
+        }
+
+        var sets = options.Sets.ToHashSet();
+        var cases = options.Cases.ToHashSet();
+        var printedCases = new HashSet<string>();
+        int printed = 0;
+        for (int index = 0; index < questions.Count; index++)
+        {
+            var item = questions[index]!.AsObject();
+            string? caseId = Value(item, "CaseStudyId");
+            if (options.SelectedOnly ? index != Index :
+                !string.IsNullOrEmpty(caseId) ? !cases.Contains(caseId) : !sets.Contains(Value(item, "PracticeSetId") ?? ""))
+                continue;
+            printed++;
+            if (!string.IsNullOrEmpty(caseId) && printedCases.Add(caseId) &&
+                FindCaseStudy(caseId) is { } study)
+            {
+                output.Append("<section><h2>").Append(Encode(Value(study, "Title"))).Append("</h2>")
+                    .Append(ExamRichReader.Fragment(null, Value(study, "Scenario") ?? ""));
+                if (options.Exhibits) AppendPrintExhibits(output, study);
+                output.Append("</section>");
+            }
+
+            output.Append("<article><h2>Question ").Append(index + 1).Append("</h2>");
+            pending.TryGetValue(item, out var edit);
+            output.Append("<section>");
+            if (edit.Question is { } html)
+            {
+                var content = ExamRichWriter.ConvertHtml(html);
+                output.Append(ExamRichReader.Fragment(content.Package, content.Text));
+            }
+            else output.Append(ReadRich(item, "Stem"));
+            output.Append("</section>");
+            if (options.Exhibits) AppendPrintExhibits(output, item);
+            if (IsChoiceQuestion(index) && item["Choices"] is JsonArray choices)
+            {
+                bool multiple = item["MultipleSelect"]?.GetValue<bool>() == true;
+                output.Append(multiple ? "<p>Select all that apply.</p>" : "<p>Select one answer.</p>");
+                var rich = item["ChoiceRich"] as JsonArray;
+                output.Append("<ol type=\"A\">");
+                for (int choice = 0; choice < choices.Count; choice++)
+                {
+                    string value = choices[choice]?.GetValue<string>() ?? "";
+                    string? encoded = rich != null && choice < rich.Count ? rich[choice]?.GetValue<string>() : null;
+                    if (string.IsNullOrWhiteSpace(value) && string.IsNullOrEmpty(encoded)) continue;
+                    output.Append("<li value=\"").Append(choice + 1).Append("\">")
+                        .Append(ExamRichReader.Fragment(string.IsNullOrEmpty(encoded) ? null : Convert.FromBase64String(encoded), value))
+                        .Append("</li>");
+                }
+                output.Append("</ol>");
+            }
+            if (options.Answers && IsChoiceQuestion(index) && item["Correct"] is JsonArray correct)
+                output.Append("<p><strong>Answer:</strong> ").Append(string.Join(", ",
+                    correct.Select(value => value?.GetValue<int>() ?? -1).Where(value => value is >= 0 and < 26)
+                        .Select(value => (char)('A' + value)))).Append("</p>");
+            if (options.Explanations)
+            {
+                output.Append("<p><strong>Explanation</strong></p>");
+                if (edit.Explanation is { } explanation)
+                {
+                    var content = ExamRichWriter.ConvertHtml(explanation);
+                    output.Append(ExamRichReader.Fragment(content.Package, content.Text));
+                }
+                else output.Append(ReadRich(item, "Explanation"));
+            }
+            output.Append("</article>");
+        }
+        if (printed == 0) throw new InvalidDataException("Select a practice set or case study containing questions.");
+        if (!string.IsNullOrWhiteSpace(options.Footer)) output.Append(ExamRichReader.Fragment(null, options.Footer));
+        return output.Append("</body></html>").ToString();
+    }
+
+    private static void AppendPrintExhibits(System.Text.StringBuilder output, JsonObject item)
+    {
+        if (item["Exhibits"] is not JsonArray exhibits) return;
+        foreach (var exhibit in exhibits.OfType<JsonObject>())
+        {
+            string name = System.Net.WebUtility.HtmlEncode(exhibit["Name"]?.GetValue<string>() ?? "Exhibit");
+            output.Append("<p><strong>Exhibit:</strong> ").Append(name).Append("</p>");
+            string? mime = exhibit["MediaType"]?.GetValue<string>()?.ToLowerInvariant() switch
+            {
+                ".png" or "image/png" => "image/png",
+                ".jpg" or ".jpeg" or "image/jpeg" => "image/jpeg",
+                ".gif" or "image/gif" => "image/gif",
+                ".bmp" or "image/bmp" => "image/bmp",
+                _ => null
+            };
+            if (mime != null && exhibit["Content"]?.GetValue<string>() is { Length: > 0 } data)
+                output.Append("<img alt=\"").Append(name).Append("\" src=\"data:").Append(mime)
+                    .Append(";base64,").Append(System.Net.WebUtility.HtmlEncode(data)).Append("\">");
+        }
+    }
+
+    internal void SaveCopy(string destination, bool recovery = false)
     {
         string target = Path.GetFullPath(destination);
         if (SourcePath != null && string.Equals(Path.GetFullPath(SourcePath), target, StringComparison.OrdinalIgnoreCase))
@@ -565,7 +734,7 @@ internal sealed class BetaExam
                     UpdateField(item, "Explanation", content.Explanation);
                 }
 
-                ValidateAuthoredQuestions(outputQuestions);
+                if (!recovery) ValidateAuthoredQuestions(outputQuestions);
                 using var command = copy.CreateCommand();
                 command.CommandText = SourcePath == null
                     ? "CREATE TABLE exam_document (id INTEGER PRIMARY KEY CHECK(id=1), schema_version INTEGER NOT NULL, payload TEXT NOT NULL); INSERT INTO exam_document VALUES (1,5,$payload);"

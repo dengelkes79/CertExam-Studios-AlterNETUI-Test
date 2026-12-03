@@ -64,6 +64,14 @@ internal static class TableEditorPage
             .format-field input { width: 44px; height: 34px; padding: 3px }
             h2 { font-size: 19px; margin: 18px 0 8px }
             #status { min-height: 1.4em; color: #505970 }
+            #print-options-dialog { width: min(560px, 94vw); max-height: 90vh; border: 1px solid #e2ddeb; border-radius: 12px; color: inherit }
+            #print-options-dialog::backdrop, #autosave-dialog::backdrop { background: #242a3d80 }
+            #autosave-dialog { max-width: 90vw; border: 1px solid #e2ddeb; border-radius: 12px; color: inherit }
+            #autosave-dialog h2 { margin-top: 0 }
+            #print-options-dialog h2 { margin-top: 0 }
+            #print-options-form label { display: block; margin: 5px 0 }
+            #print-options-form fieldset { border: 1px solid #e2ddeb; margin: 8px 0 }
+            #print-sources { max-height: 155px; overflow: auto }
             #exam-navigation:not([hidden]) { display: flex; align-items: center; gap: 8px; flex-wrap: wrap }
             #exam-navigation input { width: 90px }
             #exam-title { margin-right: 8px }
@@ -78,12 +86,25 @@ internal static class TableEditorPage
             .menu-bar summary:hover, .menu-bar details[open] summary { background: #ffffff26 }
             .menu-items { position: absolute; top: 100%; left: 0; min-width: 176px; padding: 5px; color: #1b1051;
               background: white; border: 1px solid #e2ddeb; border-radius: 9px; box-shadow: 0 5px 14px #2b196f30 }
+            .menu-items hr { border: 0; border-top: 1px solid #e2ddeb; margin: 4px 0 }
+            .menu-items kbd { float: right; margin-left: 16px; color: #565067; font: inherit; font-size: .85em }
+            .recent-heading { margin: 4px 8px; color: #565067; font-size: .85em; font-weight: 600 }
+            #recent-exams button { max-width: 340px; overflow: hidden; text-overflow: ellipsis }
             .menu-items button { display: block; width: 100%; white-space: nowrap; border: 0; text-align: left }
             .toolbar, .format-toolbar, .explorer-actions, .explorer-find {
               display: flex; align-items: center; flex-wrap: wrap; gap: 6px }
-            .toolbar { padding: 8px 14px; background: #fdfcfe; border-bottom: 1px solid #e2ddeb }
+            .toolbar { padding: 5px 12px; background: #fdfcfe; border-bottom: 1px solid #e2ddeb }
+            .toolbar-group { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; min-width: 0 }
+            .toolbar-group + .toolbar-group { border-left: 1px solid #d6cede; padding-left: 7px }
+            .toolbar-group button { min-height: 31px; padding: 3px 8px }
+            .toolbar-group .toolbar-icon { display: inline-grid; place-items: center; width: 33px; padding: 0 }
+            .toolbar-icon svg { width: 18px; height: 18px; stroke-width: 1.5; pointer-events: none }
+
             .format-toolbar { padding: 8px; background: #f5f0fc; border-radius: 8px; margin: 12px 0 }
             .explorer-actions, .explorer-find { padding: 8px 10px 0 }
+            .explorer-actions .explorer-icon {
+              display: inline-grid; place-items: center; width: 29px; height: 29px; padding: 0 }
+            .explorer-icon svg { width: 16px; height: 16px; pointer-events: none }
             .explorer-find input { flex: 1; width: 0; min-width: 90px; cursor: text }
             .status-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0;
               padding: 5px 12px; border-top: 1px solid #e2ddeb; background: #fdfcfe; color: #505970; font-size: 12px }
@@ -92,12 +113,11 @@ internal static class TableEditorPage
             #welcome h1 { margin: 0; font-size: 32px; letter-spacing: -.02em }
             #welcome p { color: #505970; margin: 11px 0 20px }
             #welcome-new { background: #408e85; border-color: #36877e; color: white; padding: 9px 15px; font-weight: 600 }
-            #welcome-new:hover, #new-exam:hover { background: #007b70 }
+            #welcome-new:hover { background: #007b70 }
             button, select, input { border-color: #b7afc6 }
             button:hover { background: #f4efff }
             button:focus-visible, input:focus-visible { outline-color: #007b70 }
-            #new-exam { background: #408e85; border-color: #36877e; color: white }
-            #add-question, #create-question { background: #38268d; border-color: #38268d; color: white }
+            #create-question { background: #38268d; border-color: #38268d; color: white }
             #question-type-dialog { width: min(420px, 92vw); color: inherit;
               border: 1px solid #e2ddeb; border-radius: 12px }
             #question-type-dialog::backdrop { background: #242a3d80 }
@@ -116,7 +136,7 @@ internal static class TableEditorPage
             #sidebar-resize::after, #explorer-resize::after { content: ''; display: block; margin: auto; background: #b7afc6; border-radius: 4px }
             #sidebar-resize::after { width: 3px; height: 32px }
             #explorer-resize::after { width: 32px; height: 3px }
-            #explorer[data-sized] > section:first-child { display: flex; flex-direction: column; flex: 0 0 var(--explorer-height) }
+            #explorer[data-sized] > section:first-child:not([data-detached]) { display: flex; flex-direction: column; flex: 0 0 var(--explorer-height) }
             #explorer[data-sized] #exam-tree { min-height: 0; max-height: none; flex: 1 1 auto }
             #explorer { display: flex; flex-direction: column; gap: 8px; min-height: 0 }
             #explorer > section:first-child { flex: 3 0 auto; min-height: 195px }
@@ -124,32 +144,70 @@ internal static class TableEditorPage
             #exam-content { min-height: 100%; }
             .workspace-card { border: 1px solid #e2ddeb; border-radius: 12px; background: white; overflow: hidden }
             .panel-heading { margin: 0; padding: 12px 14px; background: #e9e1f9 }
+            .pane-header { display: flex; align-items: center; justify-content: space-between; gap: 4px; background: #e9e1f9 }
+            .pane-header .panel-heading { min-width: 0; padding-right: 0 }
+            .pane-toggle { margin-right: 6px; padding: 4px 6px; font-size: 12px }
+            #workspace[data-no-docked] { grid-template-columns: minmax(0, 1fr) }
+            #workspace[data-no-docked] > :is(#explorer, #sidebar-resize) { display: none }
+            #workspace > #explorer .pane-header, .bar-grip { cursor: grab; touch-action: none; user-select: none }
+            .bar-grip { padding: 2px 5px; opacity: .75 }
+            [data-detached].menu-bar, [data-detached].toolbar, [data-detached].format-toolbar { display: none }
+            #pane-dock-target { position: fixed; z-index: 30; pointer-events: none; box-sizing: border-box;
+              border: 2px dashed #6450a8; background: #e9e1f975; border-radius: 6px }
+            #pane-dock-target[data-hot] { border-style: solid; background: #d6c8f4a0 }
+            #explorer[data-one-docked] #explorer-resize { display: none }
+            #explorer[data-one-docked] > .workspace-card:not([data-detached]) { flex: 1 0 auto }
+            #explorer > .workspace-card[data-detached] { display: none }
+            @media (max-width: 700px) {
+              #workspace[data-no-docked] { grid-template-columns: minmax(0,1fr) }
+              #workspace[data-no-docked] #explorer { height: 0 }
+            }
 
             #exam-tree { max-height: 45vh; overflow: auto; padding: 8px 8px 10px }
-            #exam-tree summary { cursor: pointer; padding: 5px; border-radius: 6px }
-            #exam-root-row:not([hidden]) { display: flex; align-items: stretch; gap: 4px; margin-bottom: 4px }
-            #exam-root { flex: 1; min-width: 0; text-align: left; font-weight: 700; overflow-wrap: anywhere }
+            #exam-root-row, #practice-set-tree { box-sizing: border-box; width: max-content; min-width: 100% }
+            #exam-root-row:not([hidden]) { display: flex; align-items: stretch; gap: 4px }
+            #exam-root { flex: 1; text-align: left; font-weight: 700; white-space: nowrap }
             #toggle-exam-tree { padding: 0 8px }
             #exam-root[aria-current="true"] { background: #e4d9fa; border-color: #b7afc6 }
-            #practice-set-tree { margin-left: 12px; padding-left: 7px; border-left: 1px solid #e2ddeb }
+            #practice-set-tree { padding-left: 12px }
+            #practice-set-tree > details { position: relative; padding-left: 13px }
+            #exam-tree summary, .tree-question { position: relative; white-space: nowrap; line-height: 18px }
+            #exam-tree summary { cursor: pointer; padding: 2px 5px; border-radius: 6px }
+            #practice-set-tree > details::before, .tree-question::before {
+              content: ""; position: absolute; left: 0; top: 0; bottom: 0; border-left: 1px dotted #8a819c }
+            #practice-set-tree > details:last-child::before, .tree-question:last-child::before {
+              bottom: auto; height: 11px }
+            #exam-tree summary::before, .tree-question::after {
+              content: ""; position: absolute; left: -13px; top: 11px; width: 13px; border-top: 1px dotted #8a819c }
+            .tree-question::after { left: 0 }
             .tree-question[draggable="true"] { cursor: grab }
             .tree-question[data-drop="before"] { box-shadow: inset 0 2px #007b70 }
             .tree-question[data-drop="after"] { box-shadow: inset 0 -2px #007b70 }
             #explorer-menu { position: fixed; z-index: 4; min-width: 166px; padding: 5px;
               border: 1px solid #b7afc6; border-radius: 8px; background: white; box-shadow: 0 5px 14px #2b196f30 }
             #explorer-menu button { display: block; width: 100%; border: 0; text-align: left }
+            #explorer-menu button[hidden],
+            body:has(#explorer > section:first-child[data-detached]) #explorer-menu { display: none }
             #exam-tree summary[aria-current="true"] { background: #e4d9fa; font-weight: 700 }
-            .tree-question { display: block; width: 100%; text-align: left; background: transparent; border: 0; margin-top: 2px }
+            .tree-question { display: block; width: 100%; text-align: left; background: transparent; border: 0; padding: 2px 5px 2px 17px; margin: 0 }
             .tree-question[hidden] { display: none }
             .tree-question[aria-current] { background: #e4d9fa; color: #1b1051; font-weight: 700 }
 
             #explorer-details dl { padding: 0 14px }
             #explorer-details dt { color: #505970; font-size: 14px }
             #explorer-details dd { margin: 0 0 10px; font-weight: 600; overflow-wrap: anywhere }
-            #choice-properties { padding: 0 14px 14px }
-            #choice-properties > label { display: grid; gap: 4px; margin: 8px 0 }
-            #choice-properties > label:has(input[type="checkbox"]) { display: flex; align-items: center }
-            #choice-properties > label input:not([type="checkbox"]), #choice-properties > label select { width: 100%; min-width: 0 }
+            #question-summary:not([hidden]) { display: grid; grid-template-columns: minmax(0, 44%) minmax(0, 1fr);
+              align-items: start; column-gap: 7px; margin: 7px 0 0 }
+            #question-summary dt, #question-summary dd { margin: 0; padding: 6px 0;
+              font-size: 13px; border-bottom: 1px solid #eeeaf4; overflow-wrap: anywhere }
+            #question-summary select { width: 100%; min-width: 0; padding: 3px 5px; font-size: inherit }
+            #choice-properties { padding: 0 14px 12px; font-size: 13px }
+            #choice-properties > label { display: grid; grid-template-columns: minmax(0,44%) minmax(0,1fr);
+              align-items: center; column-gap: 7px; padding: 4px 0; border-bottom: 1px solid #eeeaf4; overflow-wrap: anywhere }
+            #choice-properties > label input:not([type="checkbox"]), #choice-properties > label select {
+              width: 100%; min-width: 0; padding: 3px 5px; font-size: inherit }
+            #choice-properties > label input[type="checkbox"] { order: 1; justify-self: start; margin: 3px 0 }
+            #choice-properties details { margin-top: 8px }
             #assign-objectives { margin-bottom: 8px }
             #objective-options { max-height: 200px; overflow: auto }
             #objective-options label { display: flex; gap: 6px; margin: 6px 0 }
@@ -197,48 +255,94 @@ internal static class TableEditorPage
           </style>
         </head>
         <body>
-          <nav class="menu-bar" aria-label="Application menu">
+          <nav id="application-menu" class="menu-bar" aria-label="Application menu">
+            <span class="bar-grip" title="Drag to undock the menu bar" aria-hidden="true">⠿</span>
+            <button class="pane-toggle" type="button" hidden>Dock</button>
             <details><summary>File</summary><div class="menu-items">
               <button type="button" id="new-window">New Window</button>
-              <button type="button" data-action="new-exam">New Exam</button>
-              <button type="button" data-action="open-exam">Open Exam…</button>
-              <button type="button" data-action="save-exam-copy" disabled>Save Exam Copy…</button>
+              <button type="button" id="new-exam" aria-keyshortcuts="Control+N">New Exam <kbd>Ctrl+N</kbd></button>
+              <button type="button" data-action="open-exam" aria-keyshortcuts="Control+O">Open Exam… <kbd>Ctrl+O</kbd></button>
+              <button type="button" id="close-exam" aria-keyshortcuts="Control+W" disabled>Close Exam <kbd>Ctrl+W</kbd></button>
+              <button type="button" data-action="save-exam-copy" aria-keyshortcuts="Control+Shift+S" disabled>Save Exam Copy… <kbd>Ctrl+Shift+S</kbd></button>
+              <hr>
+              <button type="button" data-action="print-exam" aria-keyshortcuts="Control+P" disabled>Print / Export PDF… <kbd>Ctrl+P</kbd></button>
+              <hr>
+              <button type="button" id="autosave-settings">Auto Save Settings…</button>
+              <button type="button" id="open-recovery">Open Recovery Copy…</button>
+              <hr>
               <button id="open" type="button">Open HTML…</button>
               <button id="save" type="button" disabled>Save HTML…</button>
+              <hr>
+              <div id="recent-exams" aria-label="Recent Exams">
+                <div class="recent-heading">Recent Exams</div>
+                <button type="button" disabled>No recent exams</button>
+              </div>
+              <hr>
+              <button type="button" id="exit-application">Exit</button>
             </div></details>
             <details><summary>View</summary><div class="menu-items">
               <button type="button" data-action="preview" disabled>Student Preview</button>
+              <button type="button" id="float-menu">Undock Menu Bar</button>
+              <button type="button" id="float-toolbar">Undock Toolbar</button>
+              <button type="button" id="float-formatting" disabled>Undock Formatting Toolbar</button>
+              <button type="button" id="reset-pane-layout" aria-keyshortcuts="Control+Shift+L">Set Default Layout <kbd>Ctrl+Shift+L</kbd></button>
             </div></details>
             <details><summary>Exam</summary><div class="menu-items">
               <button type="button" data-exam-view="exam-properties" disabled>Properties</button>
               <button type="button" data-exam-view="exam-sections" disabled>Sections and Objectives</button>
             </div></details>
             <details><summary>Question</summary><div class="menu-items">
-              <button type="button" data-action="add-question" disabled>Add Question</button>
+              <button type="button" id="add-question" disabled>Add Question</button>
               <button type="button" data-exam-view="question-view" disabled>Current Question</button>
               <button type="button" data-organize="copy" disabled>Copy Question</button>
               <button type="button" data-organize="paste" disabled>Paste Question</button>
               <button type="button" data-organize="delete-question" disabled>Delete Question…</button>
             </div></details>
           </nav>
-          <div class="toolbar" aria-label="Exam actions">
-            <button id="new-exam" type="button">+ New Exam</button>
-            <button id="open-exam" type="button">Open…</button>
-            <button id="save-exam-copy" type="button" disabled>Save exam copy…</button>
-            <button id="add-question" type="button" disabled>+ Add Question</button>
-            <button id="add-case-study" type="button" disabled>+ Case Study</button>
-            <button id="preview" type="button" aria-pressed="false" disabled>Preview</button>
+          <div id="exam-toolbar" class="toolbar" aria-label="Exam actions">
+            <span class="bar-grip" title="Drag to undock the toolbar" aria-hidden="true">⠿</span>
+            <button class="pane-toggle" type="button" hidden>Dock</button>
+            <div class="toolbar-group" role="group" aria-label="Exam files">
+              <button id="open-exam" class="toolbar-icon" type="button" title="Open Exam" aria-label="Open Exam">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M2 15.5V4.5h5l2 2h7v2M2 15.5h13.5l2.5-7H5z"/>
+                </svg>
+              </button>
+              <button id="save-exam-copy" class="toolbar-icon" type="button" title="Save Exam Copy" aria-label="Save Exam Copy" disabled>
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M4 2.5h9l2.5 2.5v12.5H4zM6.5 2.5v5h6v-5M6.5 17.5v-6H13v6"/>
+                </svg>
+              </button>
+              <button id="print-exam" class="toolbar-icon" type="button" title="Print / Export PDF" aria-label="Print / Export PDF" disabled>
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M5.5 7V2.5h9V7M5.5 15H2.5V7h15v8h-3M5.5 12h9v5.5h-9zM14 9.5h1.5"/>
+                </svg>
+              </button>
+            </div>
+            <div class="toolbar-group" role="group" aria-label="Authoring">
+              <button id="add-case-study" type="button" disabled>+ Case Study</button>
+            </div>
           </div>
           <main id="workspace">
             <aside id="explorer">
               <section class="workspace-card">
-                <h2 class="panel-heading">Exam Explorer</h2>
+                <div class="pane-header">
+                  <h2 class="panel-heading">Exam Explorer</h2>
+                  <button type="button" class="pane-toggle" aria-label="Undock Exam Explorer">Undock</button>
+                </div>
                 <div class="explorer-actions">
-                  <button type="button" id="add-practice-set" disabled>+ Practice Set</button>
-                  <button type="button" data-action="add-question" disabled>+ Question</button>
-                  <button type="button" data-organize="up" title="Move question up" aria-label="Move question up" disabled>↑</button>
-                  <button type="button" data-organize="down" title="Move question down" aria-label="Move question down" disabled>↓</button>
-                  <button type="button" data-organize="delete-set" disabled>Delete Set…</button>
+                  <button type="button" class="explorer-icon" id="add-practice-set" title="Add Practice Set" aria-label="Add Practice Set" disabled>
+                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M1.5 13V3.5h4l2 2h6.8V13zM6 9.2h4.8M8.4 6.8v4.8"/>
+                    </svg>
+                  </button>
+                  <button type="button" class="explorer-icon" data-action="add-question" title="Add Question" aria-label="Add Question" disabled>
+                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M3.5 1.5h6l3 3v10h-9zM9.5 1.5v3h3M5.7 9.5h4.6M8 7.2v4.6"/>
+                    </svg>
+                  </button>
+                  <button type="button" class="explorer-icon" data-organize="up" title="Move question up" aria-label="Move question up" disabled>↑</button>
+                  <button type="button" class="explorer-icon" data-organize="down" title="Move question down" aria-label="Move question down" disabled>↓</button>
                 </div>
                 <div class="explorer-find">
                   <input id="explorer-search" type="search" placeholder="Find a question" aria-label="Find a question by name or number" disabled>
@@ -254,7 +358,10 @@ internal static class TableEditorPage
               </section>
               <button type="button" id="explorer-resize" aria-label="Resize Exam Explorer height"></button>
               <section id="explorer-details" class="workspace-card">
-                <h2 class="panel-heading">Properties</h2>
+                <div class="pane-header">
+                  <h2 class="panel-heading">Properties</h2>
+                  <button type="button" class="pane-toggle" aria-label="Undock Properties">Undock</button>
+                </div>
                 <dl id="exam-summary" hidden>
                   <dt>Type</dt><dd id="summary-exam-type">Standard Exam</dd>
                   <dt>Exam name</dt><dd id="summary-exam-name"></dd>
@@ -265,7 +372,7 @@ internal static class TableEditorPage
                 </dl>
                 <dl id="question-summary" hidden>
                   <dt>Question</dt><dd id="summary-question-name"></dd>
-                  <dt>Answer type</dt><dd id="summary-answer-type"></dd>
+                  <dt id="summary-answer-type-label">Answer type</dt><dd id="summary-answer-type"></dd>
                   <dt>Practice set</dt><dd id="summary-practice-set"></dd>
                   <dt>Exam objectives</dt><dd id="summary-question-objectives"></dd>
                   <dt>Context</dt><dd id="summary-question-context"></dd>
@@ -275,11 +382,13 @@ internal static class TableEditorPage
                 <div id="choice-properties" hidden>
                   <label>Answer type
                     <select id="question-answer-type">
-                      <option value="single">Multiple Choice (Single Answer)</option>
-                      <option value="multiple">Multiple Select (Multiple Answers)</option>
+                      <option value="single">Single Select</option>
+                      <option value="multiple">Multiple Select</option>
                     </select>
                   </label>
-                  <label><input id="question-shuffle" type="checkbox"> Shuffle choices</label>
+                  <label title="Randomize choice order for each new Student Simulator attempt.">
+                    <input id="question-shuffle" type="checkbox"> Allow Shuffle Choices
+                  </label>
                   <label>Complexity (1–10) <input id="question-complexity" type="number" min="1" max="10" step="1" required></label>
                   <label>Last choice letter <input id="last-choice-letter" maxlength="1"></label>
                   <label>Number of choices <select id="question-choice-count"></select></label>
@@ -302,6 +411,7 @@ internal static class TableEditorPage
               </section>
               <nav id="exam-views" aria-label="Exam views" hidden>
                 <button type="button" data-view="question-view">Question</button>
+                <button type="button" id="preview" aria-pressed="false" disabled>Student Preview</button>
                 <button type="button" data-view="exam-properties">Properties</button>
                 <button type="button" data-view="exam-sections">Sections</button>
               </nav>
@@ -347,7 +457,9 @@ internal static class TableEditorPage
               <span id="exam-count"></span>
               <button type="submit">Go</button>
             </form>
-            <div class="format-toolbar" aria-label="Rich text formatting">
+            <div id="format-toolbar" class="format-toolbar" aria-label="Formatting Toolbar">
+            <span class="bar-grip" title="Drag to undock the formatting toolbar" aria-hidden="true">⠿</span>
+            <button class="pane-toggle" type="button" hidden>Dock</button>
             <button type="button" data-command="bold"><b>Bold</b></button>
             <button type="button" data-command="italic"><i>Italic</i></button>
             <button type="button" data-command="underline"><u>Underline</u></button>
@@ -497,6 +609,33 @@ internal static class TableEditorPage
               <button type="button" id="cancel-catalog">Cancel</button>
             </div>
           </dialog>
+          <dialog id="print-options-dialog" aria-labelledby="print-options-heading">
+            <h2 id="print-options-heading">Print / Export PDF</h2>
+            <form id="print-options-form">
+              <fieldset><legend>Practice sets and case studies</legend><div id="print-sources"></div></fieldset>
+              <label><input name="SelectedOnly" type="checkbox"> Current question only</label>
+              <fieldset><legend>Output settings</legend>
+                <label><input name="Properties" type="checkbox" checked> Exam file properties</label>
+                <label><input name="Description" type="checkbox" checked> Description</label>
+                <label><input name="Sections" type="checkbox" checked> Sections and objectives</label>
+                <label><input name="Exhibits" type="checkbox" checked> Exhibits</label>
+                <label><input name="Answers" type="checkbox"> Answers</label>
+                <label><input name="Explanations" type="checkbox"> Explanations</label>
+              </fieldset>
+              <label>Footer <input name="Footer"></label>
+              <button type="button" id="cancel-print-options">Cancel</button>
+              <button type="submit">Open print preview</button>
+            </form>
+          </dialog>
+          <dialog id="autosave-dialog" aria-labelledby="autosave-heading">
+            <h2 id="autosave-heading">Auto Save</h2>
+            <form id="autosave-form">
+              <p><label><input type="checkbox" name="enabled"> Save an exam recovery copy automatically</label></p>
+              <p><label>Interval (minutes) <input type="number" name="minutes" min="1" max="30" step="1" required></label></p>
+              <button type="button" id="cancel-autosave">Cancel</button>
+              <button type="submit">Save settings</button>
+            </form>
+          </dialog>
           <script>
             const editor = document.getElementById('document');
             const explanation = document.getElementById('explanation');
@@ -507,6 +646,7 @@ internal static class TableEditorPage
             const formatFields = Array.from(document.querySelectorAll('[data-format]'));
             let focused = editor;
             let selectionRange = null;
+            let formattingDetaching = false;
             let dirty = false;
             let preview = false;
             const imageSelection = document.getElementById('image-selection');
@@ -971,7 +1111,11 @@ internal static class TableEditorPage
               if (canReplaceDraft()) window.location.href = 'https://certexam.invalid/open';
             };
             document.getElementById('save').onclick = () => { window.location.href = 'https://certexam.invalid/save'; };
-            previewButton.onclick = () => window.togglePreview();
+            previewButton.onclick = () => {
+              if (preview) return;
+              showView('question-view');
+              window.togglePreview();
+            };
             const fontField = document.querySelector('[data-format="fontName"]');
             const sizeField = document.querySelector('[data-format="fontSize"]');
             const colorField = document.querySelector('[data-format="foreColor"]');
@@ -1031,6 +1175,9 @@ internal static class TableEditorPage
               if (!selection || selection.rangeCount === 0) return;
               const range = selection.getRangeAt(0);
               if (focused.contains(range.startContainer) && focused.contains(range.endContainer)) {
+                // Moving focus between native windows can collapse the browser selection.
+                if (range.collapsed && selectionRange && !selectionRange.collapsed &&
+                    (formattingDetaching || document.getElementById('format-toolbar').hidden)) return;
                 selectionRange = range.cloneRange();
                 updateToolbar(range);
               }
@@ -1245,6 +1392,7 @@ internal static class TableEditorPage
             const examNavigation = document.getElementById('exam-navigation');
             const examNumber = document.getElementById('exam-number');
             const saveExamCopy = document.getElementById('save-exam-copy');
+            const printExam = document.getElementById('print-exam');
             let examBaseline = [];
             let examChanged = false;
             const addQuestion = document.getElementById('add-question');
@@ -1427,6 +1575,192 @@ internal static class TableEditorPage
             const workspaceLayout = document.getElementById('workspace');
             const sidebar = document.getElementById('explorer');
             const explorerPanel = sidebar.firstElementChild;
+            const dockablePanes = [explorerPanel, document.getElementById('explorer-details'),
+              document.getElementById('application-menu'), document.getElementById('exam-toolbar'),
+              document.getElementById('format-toolbar')];
+
+            function refreshDockLayout() {
+              const docked = dockablePanes.slice(0, 2).filter(pane => !pane.hidden).length;
+              sidebar.toggleAttribute('data-one-docked', docked === 1);
+              workspaceLayout.toggleAttribute('data-no-docked', docked === 0);
+            }
+
+            const paneKeys = new WeakMap();
+            const paneTargets = new Map();
+            let nextPaneKey = 1;
+            const paneInputs = 'button, input, select, textarea, summary';
+
+            window.setPaneState = (index, state) => {
+              const detached = state === 'floating';
+              const pane = dockablePanes[index];
+              const toggle = pane.querySelector('.pane-toggle');
+              const title = pane.querySelector('h2')?.textContent ?? pane.getAttribute('aria-label');
+              pane.hidden = state !== 'docked';
+              pane.toggleAttribute('data-detached', pane.hidden);
+              pane.dataset.paneState = state;
+              if (index === 4) formattingDetaching = false;
+              toggle.textContent = detached ? 'Dock' : 'Undock';
+              toggle.setAttribute('aria-label', (detached ? 'Dock ' : 'Undock ') + title);
+              refreshDockLayout();
+              refreshFormattingControls();
+            };
+
+            const paneRoute = 'https://certexam.invalid/pane/';
+            function requestPane(action, index) {
+              if (index === 4) {
+                rememberSelection();
+                formattingDetaching = true;
+              }
+              window.location.href = paneRoute + action + '/' + index;
+            }
+            document.getElementById('reset-pane-layout').onclick = () => {
+              window.location.href = paneRoute + 'reset';
+            };
+            dockablePanes.forEach((pane, index) => {
+              pane.querySelector('.pane-toggle').onclick = () => {
+                window.location.href = paneRoute + 'open/' + index;
+              };
+              const header = pane.querySelector('.pane-header, .bar-grip');
+              let drag = null;
+              header.addEventListener('pointerdown', event => {
+                if (event.button !== 0 || event.target.closest('button')) return;
+                drag = {id: event.pointerId, x: event.clientX, y: event.clientY};
+                header.setPointerCapture(event.pointerId);
+              });
+              header.addEventListener('pointermove', event => {
+                if (drag?.id !== event.pointerId) return;
+                if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 8) return;
+                drag = null;
+                requestPane('drag', index);
+              });
+              header.addEventListener('lostpointercapture', () => { drag = null; });
+            });
+            document.getElementById('float-menu').onclick = () => { window.location.href = paneRoute + 'open/2'; };
+            document.getElementById('float-toolbar').onclick = () => { window.location.href = paneRoute + 'open/3'; };
+            const floatFormatting = document.getElementById('float-formatting');
+            floatFormatting.onclick = () => requestPane('open', 4);
+            window.resetPaneLayout = () => {
+              dockablePanes.forEach((_, index) => window.setPaneState(index, 'docked'));
+              restorePaneSizes(0, 0);
+            };
+
+            const dockTarget = document.createElement('div');
+            dockTarget.id = 'pane-dock-target';
+            dockTarget.hidden = true;
+            document.body.append(dockTarget);
+            window.previewPaneDock = (index, x, y, finished) => {
+              dockTarget.hidden = true;
+              if (dockablePanes[index]?.dataset.paneState !== 'floating') return false;
+              let left, top, width, height;
+              if (index < 2) {
+                const workspace = workspaceLayout.getBoundingClientRect();
+                const sidebarBounds = sidebar.getBoundingClientRect();
+                left = workspace.left + 12;
+                top = Math.max(0, workspace.top + 12);
+                width = sidebarBounds.width || Math.min(260, workspace.width / 3);
+                const available = Math.max(0, Math.min(workspace.bottom, innerHeight) - top - 12);
+                height = available / 2;
+                if (index === 1) top += height;
+              } else if (index < 4) {
+                const menu = dockablePanes[2].getBoundingClientRect();
+                const toolbar = dockablePanes[3].getBoundingClientRect();
+                left = 0;
+                width = innerWidth;
+                height = 38;
+                top = index === 2 ? (toolbar.height ? toolbar.top : workspaceLayout.getBoundingClientRect().top) :
+                  (menu.height ? menu.bottom : workspaceLayout.getBoundingClientRect().top);
+              } else {
+                const instructions = document.getElementById('instructions');
+                if (!instructions.getClientRects().length) return false;
+                const bounds = instructions.getBoundingClientRect();
+                left = bounds.left;
+                top = bounds.top - 10;
+                width = bounds.width;
+                height = 44;
+              }
+              if (top >= innerHeight || top + height <= 0 || height <= 0) return false;
+              const hit = x >= left && x < left + width && y >= Math.max(0, top) && y < Math.min(innerHeight, top + height);
+              if (!finished) {
+                Object.assign(dockTarget.style, {left: left + 'px', top: top + 'px', width: width + 'px', height: height + 'px'});
+                dockTarget.toggleAttribute('data-hot', hit);
+                dockTarget.hidden = false;
+              }
+              return hit;
+            };
+            window.clearPaneDockTarget = () => { dockTarget.hidden = true; };
+
+            window.paneSnapshot = index => {
+              const pane = dockablePanes[index];
+              if (pane?.dataset.paneState !== 'floating') return '';
+              const clone = pane.cloneNode(true);
+              clone.hidden = false;
+              clone.removeAttribute('data-detached');
+              clone.querySelector('.pane-toggle').hidden = false;
+              const originals = pane.querySelectorAll(paneInputs);
+              const controls = clone.querySelectorAll(paneInputs);
+              const targets = new Map();
+              originals.forEach((element, i) => {
+                let key = paneKeys.get(element);
+                if (!key) {
+                  key = String(nextPaneKey++);
+                  paneKeys.set(element, key);
+                }
+                targets.set(key, element);
+                const control = controls[i];
+                control.dataset.paneKey = key;
+                if (element.tagName === 'SELECT') {
+                  Array.from(control.options).forEach((option, optionIndex) =>
+                    option.toggleAttribute('selected', optionIndex === element.selectedIndex));
+                } else if (element.tagName === 'TEXTAREA') {
+                  control.textContent = element.value;
+                } else if (element.tagName === 'INPUT') {
+                  control.setAttribute('value', element.value);
+                  control.toggleAttribute('checked', element.checked);
+                }
+              });
+              let menuHtml = '';
+              if (index === 0 && !explorerMenu.hidden) {
+                const menu = explorerMenu.cloneNode(true);
+                const menuButtons = menu.querySelectorAll('button');
+                explorerMenu.querySelectorAll('button').forEach((command, i) => {
+                  let key = paneKeys.get(command);
+                  if (!key) {
+                    key = String(nextPaneKey++);
+                    paneKeys.set(command, key);
+                  }
+                  targets.set(key, command);
+                  menuButtons[i].dataset.paneKey = key;
+                });
+                menuHtml = menu.outerHTML;
+              }
+              paneTargets.set(index, targets);
+              return clone.outerHTML + menuHtml;
+            };
+
+            window.handlePaneAction = (index, action, key, value, checked) => {
+              const element = paneTargets.get(index)?.get(key);
+              if (!element?.isConnected || element.disabled || !dockablePanes[index].hidden) return;
+              if (element.classList.contains('pane-toggle')) {
+                window.location.href = 'https://certexam.invalid/pane/close/' + index;
+                return;
+              }
+              if (action === 'context' && index === 0 && element.matches(contextSelector)) {
+                const [x, y] = value.split(',').map(Number);
+                openExplorerMenu(element, x, y);
+              } else if (action === 'dismiss' && index === 0) {
+                closeExplorerMenu();
+              } else if (action === 'click') {
+                element.click();
+              } else if (action === 'find') {
+                element.value = value;
+                element.dispatchEvent(new Event('input', {bubbles: true}));
+                document.getElementById('find-next').click();
+              } else if (action === 'input' || action === 'change') {
+                if (element.type === 'checkbox' || element.type === 'radio') element.checked = checked;
+                else element.value = value;
+                element.dispatchEvent(new Event(action, {bubbles: true}));
+              }
+            };
 
             let paneWidth = 0;
             let paneHeight = 0;
@@ -1468,10 +1802,10 @@ internal static class TableEditorPage
               const widthLimit = Math.max(228, workspaceLayout.clientWidth - 360);
               const heightLimit = Math.max(195, innerHeight - 160);
               if (width) workspaceLayout.style.setProperty('--sidebar-width', Math.max(228, Math.min(widthLimit, width)) + 'px');
-              if (height) {
-                sidebar.style.setProperty('--explorer-height', Math.max(195, Math.min(heightLimit, height)) + 'px');
-                sidebar.setAttribute('data-sized', '');
-              }
+              else workspaceLayout.style.removeProperty('--sidebar-width');
+              if (height) sidebar.style.setProperty('--explorer-height', Math.max(195, Math.min(heightLimit, height)) + 'px');
+              else sidebar.style.removeProperty('--explorer-height');
+              sidebar.toggleAttribute('data-sized', height > 0);
             }
 
             window.addEventListener('resize', () => restorePaneSizes(paneWidth, paneHeight));
@@ -1551,8 +1885,8 @@ internal static class TableEditorPage
               for (const button of organizeActions) {
                 const action = button.dataset.organize;
                 button.disabled = workspaceMode !== 'exam' ||
-                  (action === 'delete-set' ? !selectedPracticeSet || practiceSetNames.size <= 1 :
-                   action === 'paste' ? !canPasteQuestion || !selectedPracticeSet : !selectedQuestion || activeExamView !== 'question-view');
+                  (action === 'paste' ? !canPasteQuestion || !selectedPracticeSet :
+                   !selectedQuestion || activeExamView !== 'question-view');
               }
             }
             for (const button of organizeActions) button.onclick = () => {
@@ -1581,6 +1915,8 @@ internal static class TableEditorPage
               document.getElementById('exam-summary').hidden = workspaceMode !== 'exam' || !!question;
               document.getElementById('question-summary').hidden = !question;
               choiceProperties.hidden = !question || answers.hidden || preview;
+              document.getElementById('summary-answer-type-label').hidden = !choiceProperties.hidden;
+              document.getElementById('summary-answer-type').hidden = !choiceProperties.hidden;
               questionCase.disabled = preview || !studies.size;
               if (!question) return;
               const info = catalogQuestions[question.number - 1];
@@ -1599,6 +1935,7 @@ internal static class TableEditorPage
             }
 
             function showView(id) {
+              if (preview) window.togglePreview();
               activeExamView = id;
               caseView.hidden = id !== 'case-view';
               if (id !== 'question-view' && id !== 'case-view') examRoot.setAttribute('aria-current', 'true');
@@ -1610,7 +1947,15 @@ internal static class TableEditorPage
                 button.setAttribute('aria-pressed', String(active));
                 document.getElementById(button.dataset.view).hidden = !active;
               }
+              refreshFormattingControls();
               selectImage(null);
+            }
+
+            function refreshFormattingControls() {
+              const canEdit = workspaceMode !== 'welcome' && activeExamView === 'question-view' && !preview;
+              floatFormatting.disabled = !canEdit || dockablePanes[4].hidden;
+              for (const control of [linkButton, ...formatting, ...formatFields])
+                control.disabled = !canEdit;
             }
 
             for (const button of views.querySelectorAll('[data-view]'))
@@ -1985,11 +2330,53 @@ internal static class TableEditorPage
               refreshPropertySummary();
             });
 
-            function canReplaceDraft() {
+            function canReplaceDraft(message = 'Replace the current draft and discard unsaved changes?') {
               return !(dirty || examChanged || (!answers.hidden && readAnswers() !== answerBaseline) ||
                 examBaseline.some((html, index) => html !== editors[index].innerHTML)) ||
-                window.confirm('Replace the current draft and discard unsaved changes?');
+                window.confirm(message);
             }
+
+            let autosaveTimer = 0;
+            let autosaveConfig = {enabled: false, minutes: 5};
+            let recoveryState = null;
+            let pendingRecoveryState = null;
+            const autosaveDialog = document.getElementById('autosave-dialog');
+            const autosaveForm = document.getElementById('autosave-form');
+
+            function configureAutosave(enabled, minutes) {
+              window.clearInterval(autosaveTimer);
+              autosaveConfig = {enabled, minutes};
+              if (enabled) autosaveTimer = window.setInterval(() => {
+                if (workspaceMode === 'exam' && !document.querySelector('dialog[open]') &&
+                    (dirty || examChanged || (!answers.hidden && readAnswers() !== answerBaseline) ||
+                     examBaseline.some((html, index) => html !== editors[index].innerHTML)))
+                  sendExamAction('autosave');
+              }, minutes * 60000);
+            }
+
+            document.getElementById('autosave-settings').onclick = () => {
+              autosaveForm.elements.enabled.checked = autosaveConfig.enabled;
+              autosaveForm.elements.minutes.value = autosaveConfig.minutes;
+              autosaveDialog.showModal();
+            };
+            document.getElementById('cancel-autosave').onclick = () => autosaveDialog.close();
+            autosaveForm.addEventListener('submit', event => {
+              event.preventDefault();
+              const enabled = autosaveForm.elements.enabled.checked;
+              const minutes = autosaveForm.elements.minutes.valueAsNumber;
+              configureAutosave(enabled, minutes);
+              autosaveDialog.close();
+              window.location.href = 'https://certexam.invalid/autosave-settings/' + (enabled ? 1 : 0) + '/' + minutes;
+            });
+            document.getElementById('open-recovery').onclick = () => {
+              if (canReplaceDraft()) window.location.href = 'https://certexam.invalid/open-recovery';
+            };
+            window.examAutosaved = error => {
+              if (!error) recoveryState = pendingRecoveryState;
+              pendingRecoveryState = null;
+              status.textContent = error ? 'Auto Save could not create a recovery copy. ' + error :
+                'Recovery copy saved at ' + new Date().toLocaleTimeString() + '.';
+            };
 
             function sendExamAction(path, setId = selectedPracticeSet) {
               editors.forEach((field, index) => {
@@ -1998,11 +2385,13 @@ internal static class TableEditorPage
                 examChanged ||= changed;
               });
               if (propertyFields.some(field => !field.validity.valid)) {
+                if (path === 'autosave') return;
                 showView('exam-properties');
                 propertyFields.find(field => !field.validity.valid).reportValidity();
                 return;
               }
               if (!answers.hidden && !complexityField.validity.valid) {
+                if (path === 'autosave') return;
                 if (preview) window.togglePreview();
                 showView('question-view');
                 complexityField.reportValidity();
@@ -2020,13 +2409,97 @@ internal static class TableEditorPage
               }) : '';
               examNavigation.dataset.examProperties = JSON.stringify(Object.fromEntries(propertyFields.map(field =>
                 [field.dataset.property, field.type === 'checkbox' ? field.checked : field.value])));
+              if (path === 'autosave') {
+                const current = JSON.stringify([examNavigation.dataset.questionNumber, ...editors.map(field => field.innerHTML),
+                  draftAnswers, examNavigation.dataset.examProperties, examNavigation.dataset.examCatalog, examNavigation.dataset.caseDraft]);
+                if (current === recoveryState || pendingRecoveryState !== null) return;
+                pendingRecoveryState = current;
+              }
               window.location.href = 'https://certexam.invalid/' + path;
             }
 
             document.getElementById('open-exam').onclick = () => {
               if (canReplaceDraft()) window.location.href = 'https://certexam.invalid/open-exam';
             };
+            const closeExamButton = document.getElementById('close-exam');
+            closeExamButton.onclick = () => {
+              if (canReplaceDraft('Close this exam and discard unsaved changes?'))
+                window.location.href = 'https://certexam.invalid/close-exam';
+            };
+            document.getElementById('exit-application').onclick = () => {
+              if (canReplaceDraft('Exit Designer and discard unsaved changes?'))
+                window.location.href = 'https://certexam.invalid/exit';
+            };
             saveExamCopy.onclick = () => sendExamAction('save-exam-copy');
+            const printDialog = document.getElementById('print-options-dialog');
+            const printForm = document.getElementById('print-options-form');
+            const printSources = document.getElementById('print-sources');
+            printExam.onclick = () => {
+              printForm.reset();
+              printForm.elements.SelectedOnly.disabled = !selectedQuestion || activeExamView !== 'question-view';
+              printSources.replaceChildren();
+              function addSource(name, id, title) {
+                const label = document.createElement('label');
+                const check = document.createElement('input');
+                check.type = 'checkbox';
+                check.name = name;
+                check.value = id;
+                check.checked = true;
+                label.append(check, document.createTextNode(' ' + title));
+                printSources.append(label);
+              }
+              for (const [id, title] of practiceSetNames) addSource('Sets', id, title);
+              if (catalogQuestions.some(question => !question.set && !question.caseStudy)) addSource('Sets', '', 'Other questions');
+              for (const [id, study] of studies) addSource('Cases', id, 'Case study: ' + study.title);
+              printDialog.showModal();
+            };
+            document.getElementById('cancel-print-options').onclick = () => printDialog.close();
+            printForm.addEventListener('submit', event => {
+              event.preventDefault();
+              const values = new FormData(printForm);
+              const options = {Sets: values.getAll('Sets'), Cases: values.getAll('Cases'), Footer: values.get('Footer')};
+              for (const flag of ['SelectedOnly','Properties','Description','Sections','Exhibits','Answers','Explanations'])
+                options[flag] = values.has(flag);
+              examNavigation.dataset.printOptions = JSON.stringify(options);
+              printDialog.close();
+              sendExamAction('print-exam');
+            });
+            const fileShortcuts = {
+              KeyN: 'new-exam', KeyO: 'open-exam', KeyW: 'close-exam', KeyP: 'print-exam',
+              'Shift+KeyS': 'save-exam-copy', 'Shift+KeyL': 'reset-pane-layout'
+            };
+            window.runFileShortcut = key => {
+              const command = document.getElementById(fileShortcuts[key]);
+              if (command && !document.querySelector('dialog[open]')) command.click();
+            };
+            document.addEventListener('keydown', event => {
+              if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+              const key = (event.shiftKey ? 'Shift+' : '') + event.code;
+              if (!Object.hasOwn(fileShortcuts, key)) return;
+              event.preventDefault();
+              if (!event.repeat) window.runFileShortcut(key);
+            });
+            window.showRecentExams = paths => {
+              const list = document.getElementById('recent-exams');
+              const heading = list.firstElementChild;
+              list.replaceChildren(heading);
+              if (!paths.length) {
+                const empty = document.createElement('button');
+                empty.disabled = true;
+                empty.textContent = 'No recent exams';
+                list.append(empty);
+              }
+              for (const path of paths) {
+                const entry = document.createElement('button');
+                entry.type = 'button';
+                entry.textContent = path.replaceAll(String.fromCharCode(92), '/').split('/').pop();
+                entry.title = path;
+                entry.onclick = () => {
+                  if (canReplaceDraft()) window.location.href = 'https://certexam.invalid/recent-exam/' + encodeURIComponent(path);
+                };
+                list.append(entry);
+              }
+            };
             examNavigation.addEventListener('submit', event => {
               event.preventDefault();
               if (examNumber.validity.valid && examNumber.value !== examNavigation.dataset.questionNumber)
@@ -2037,10 +2510,12 @@ internal static class TableEditorPage
               closeExplorerMenu();
               workspaceMode = mode;
               examRootRow.hidden = mode !== 'exam';
-              document.getElementById('welcome').hidden = true;
+              document.getElementById('welcome').hidden = mode !== 'welcome';
               document.getElementById('save').disabled = mode !== 'html';
               saveExamCopy.disabled = addQuestion.disabled = addPracticeSet.disabled = addCase.disabled = mode !== 'exam';
-              previewButton.disabled = mode === 'exam' && number === 0;
+              closeExamButton.disabled = mode !== 'exam';
+              previewButton.disabled = mode === 'welcome' || (mode === 'exam' && number === 0);
+              printExam.disabled = mode !== 'exam' || count === 0;
               search.disabled = document.getElementById('find-next').disabled = count === 0;
               document.getElementById('status-question-count').textContent = 'Questions: ' + count;
               for (const action of document.querySelectorAll('[data-action]'))
@@ -2077,7 +2552,10 @@ internal static class TableEditorPage
             window.showExamQuestion = ({title, number, count, html, newExam, workspace, choices, caseStudy, answerType, addedSetId, addedSetTitle, canPaste, selectedCaseStudy}) => {
               showWorkspace('exam', count, number);
               if (newExam) setExamExpanded(true);
-              if (workspace) setupWorkspace(workspace, number);
+              if (workspace) {
+                recoveryState = pendingRecoveryState = null;
+                setupWorkspace(workspace, number);
+              }
               activeCaseId = null;
               selectPracticeSet(addedSetId ?? catalogQuestions[number - 1]?.set ?? practiceSetNames.keys().next().value);
               if (addedSetId) {
@@ -2121,6 +2599,27 @@ internal static class TableEditorPage
               status.textContent = 'Exam copy saved.';
             };
 
+            window.closeExam = () => {
+              window.openDocument('');
+              showWorkspace('welcome', 0, 0);
+              showView('');
+              views.hidden = examNavigation.hidden = true;
+              tree.replaceChildren();
+              search.value = '';
+              studies.clear();
+              practiceSetNames.clear();
+              catalog = null;
+              catalogQuestions = [];
+              activeCaseId = selectedQuestion = null;
+              canPasteQuestion = examChanged = false;
+              examBaseline = [];
+              recoveryState = pendingRecoveryState = null;
+              selectPracticeSet(null);
+              showAnswers(null);
+              refreshSelectionProperties();
+              status.textContent = 'Ready';
+            };
+
             window.openStandaloneDocument = html => {
               examNavigation.hidden = views.hidden = true;
               tree.replaceChildren();
@@ -2140,16 +2639,16 @@ internal static class TableEditorPage
 
             window.togglePreview = () => {
               preview = !preview;
-              linkButton.disabled = preview;
               answers.toggleAttribute('data-preview', preview);
               refreshSelectionProperties();
               document.getElementById('answer-instructions').hidden = preview;
               for (const control of answers.querySelectorAll('input,button')) control.disabled = preview;
               selectImage(null);
               for (const field of editors) field.contentEditable = preview ? 'false' : 'true';
-              for (const control of [...formatting, ...formatFields]) control.disabled = preview;
+              refreshFormattingControls();
               previewButton.setAttribute('aria-pressed', String(preview));
-              previewButton.textContent = preview ? 'Back to editing' : 'Preview';
+              views.querySelector('[data-view="question-view"]')
+                .setAttribute('aria-pressed', String(!preview && activeExamView === 'question-view'));
               status.textContent = preview ? 'Student preview · read only' : '';
               if (!preview) focused.focus();
             };
@@ -2172,7 +2671,14 @@ internal static class TableEditorPage
 
             for (const field of editors) {
               field.addEventListener('focus', () => { if (focused !== field) selectionRange = null; focused = field; });
-              field.addEventListener('input', () => { dirty = true; rememberSelection(); });
+              field.addEventListener('pointerdown', () => { selectionRange = null; });
+              field.addEventListener('keyup', event => {
+                if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown', 'Escape'].includes(event.key)) {
+                  selectionRange = null;
+                  rememberSelection();
+                }
+              });
+              field.addEventListener('input', () => { dirty = true; selectionRange = null; rememberSelection(); });
               field.addEventListener('paste', pasteContent);
               field.addEventListener('click', event => {
                 const link = event.target.closest('a[href]');
@@ -2184,6 +2690,7 @@ internal static class TableEditorPage
               });
             }
             editor.focus();
+            configureAutosave(false, 5);
           </script>
         </body>
         </html>
