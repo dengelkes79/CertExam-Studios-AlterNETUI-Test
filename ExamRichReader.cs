@@ -27,7 +27,7 @@ internal static class ExamRichReader
 
     internal static string Fragment(byte[]? package, string plainText)
     {
-        if (!HasContent(package)) return "<p>" + WebUtility.HtmlEncode(plainText) + "</p>";
+        if (!HasContent(package)) return "<p>" + EncodeLines(plainText) + "</p>";
         using var zip = new ZipArchive(new MemoryStream(package!, writable: false));
         var document = zip.GetEntry("Xaml/Document.xaml") ??
             throw new InvalidDataException("The question is missing its formatted document.");
@@ -48,10 +48,17 @@ internal static class ExamRichReader
         return output.ToString();
     }
 
+    private static string EncodeLines(string text) =>
+        WebUtility.HtmlEncode(text.ReplaceLineEndings("\n")).Replace("\n", "<br>", StringComparison.Ordinal);
+
     private static void Render(XNode node, StringBuilder output, ZipArchive zip, ref long imageBytes, int depth)
     {
         if (depth > 64) throw new InvalidDataException("The formatted question is nested too deeply.");
-        if (node is XText text) { output.Append(WebUtility.HtmlEncode(text.Value)); return; }
+        if (node is XText text)
+        {
+            output.Append(text.Parent?.Name.LocalName == "Run" ? EncodeLines(text.Value) : WebUtility.HtmlEncode(text.Value));
+            return;
+        }
         if (node is not XElement element || element.Name.LocalName.Contains('.')) return;
         string name = element.Name.LocalName;
         if (name == "LineBreak") { output.Append("<br>"); return; }
@@ -77,7 +84,7 @@ internal static class ExamRichReader
             output.Append('>');
         }
         string? literal = name == "Run" ? (string?)element.Attribute("Text") : null;
-        if (literal != null) output.Append(WebUtility.HtmlEncode(literal));
+        if (literal != null) output.Append(EncodeLines(literal));
         else
             foreach (var child in element.Nodes())
                 Render(child, output, zip, ref imageBytes, depth + 1);
