@@ -16,7 +16,7 @@ internal sealed class BetaExam
     private readonly JsonArray questions;
     private readonly Dictionary<JsonObject, (string? Question, string? Explanation)> pending = new(ReferenceEqualityComparer.Instance);
 
-    internal string? SourcePath { get; }
+    internal string? SourcePath { get; private set; }
     internal string Title => document["Title"]?.GetValue<string>() ?? "Untitled Exam";
     internal int Count => questions.Count;
     internal string? CaseStudyId => Index >= 0 ? questions[Index]?["CaseStudyId"]?.GetValue<string>() : null;
@@ -199,7 +199,7 @@ internal sealed class BetaExam
         return (id, title);
     }
 
-    internal int AddQuestion(bool multiple, string? setId, string? studyId = null)
+    internal int AddQuestion(bool multiple, string? setId, string? studyId = null, bool hotspot = false, bool selectPlace = false)
     {
         var sets = document["PracticeSets"] as JsonArray;
         if (sets != null && !sets.Any(set => set?["Id"]?.GetValue<string>() == setId))
@@ -213,7 +213,18 @@ internal sealed class BetaExam
             ["Stem"] = "", ["Explanation"] = "", ["Choices"] = new JsonArray("", "", "", ""),
             ["Correct"] = new JsonArray(), ["MultipleSelect"] = multiple, ["Shuffle"] = true, ["Exhibits"] = new JsonArray()
         });
-        authored.Add(questions[^1]!.AsObject());
+        var question = questions[^1]!.AsObject();
+        if (hotspot)
+        {
+            question["IsHotArea"] = true;
+            question["HotArea"] = new JsonObject { ["Width"] = 900, ["Height"] = 550, ["Regions"] = new JsonArray() };
+        }
+        if (selectPlace)
+        {
+            question["IsSelectPlace"] = true;
+            question["Pbq"] = System.Text.Json.JsonSerializer.SerializeToNode(new SelectPlaceData());
+        }
+        authored.Add(question);
         return Count - 1;
     }
 
@@ -311,6 +322,21 @@ internal sealed class BetaExam
             return null;
         var source = questions.OfType<JsonObject>().Where(question => question["PracticeSetId"]?.GetValue<string>() == id &&
             string.IsNullOrEmpty(question["CaseStudyId"]?.GetValue<string>())).ToArray();
+        return CreatePracticeSetClip(set, source);
+    }
+
+    internal (PracticeSetClip? Clip, int CaseStudyQuestions) CopyPerformanceQuestions()
+    {
+        var performance = questions.OfType<JsonObject>().Where(IsPerformanceQuestion).ToArray();
+        var standalone = performance.Where(question =>
+            string.IsNullOrEmpty(question["CaseStudyId"]?.GetValue<string>())).ToArray();
+        var clip = standalone.Length == 0 ? null :
+            CreatePracticeSetClip(new JsonObject { ["Title"] = $"{Title} PBQs" }, standalone);
+        return (clip, performance.Length - standalone.Length);
+    }
+
+    private PracticeSetClip CreatePracticeSetClip(JsonObject set, JsonObject[] source)
+    {
         var copies = source.Select(question =>
         {
             var copy = (JsonObject)question.DeepClone();
@@ -418,9 +444,11 @@ internal sealed class BetaExam
     private bool IsChoiceQuestion(int index)
     {
         var item = questions[index]!.AsObject();
-        return item["Choices"] is JsonArray && item["LogAnalysis"] is not JsonObject &&
-            !SpecializedTypes.Any(key => item[key]?.GetValue<bool>() == true);
+        return item["Choices"] is JsonArray && !IsPerformanceQuestion(item);
     }
+
+    private static bool IsPerformanceQuestion(JsonObject item) =>
+        item["LogAnalysis"] is JsonObject || SpecializedTypes.Any(key => item[key]?.GetValue<bool>() == true);
 
     internal string? CurrentAnswerType()
     {
@@ -438,6 +466,46 @@ internal sealed class BetaExam
         })
             if (item[key]?.GetValue<bool>() == true) return name;
         return "Question";
+    }
+
+    internal JsonObject? SelectPlace() =>
+        Index >= 0 && questions[Index]?["IsSelectPlace"]?.GetValue<bool>() == true
+            ? questions[Index]?["Pbq"] as JsonObject ?? new JsonObject() : null;
+
+    internal void UpdateSelectPlace(JsonObject draft)
+    {
+        if (SelectPlace() is not { } data || draft["Objects"] is not JsonArray objects) return;
+        questions[Index]!["Pbq"] ??= data;
+        data["Objects"] = objects.DeepClone();
+        UpdateAnswerAreaBackground(data, draft);
+    }
+
+    internal JsonObject? Hotspot()
+    {
+        if (Index < 0 || questions[Index]?["IsHotArea"]?.GetValue<bool>() != true) return null;
+        return questions[Index]?["HotArea"] as JsonObject ?? new JsonObject();
+    }
+
+    internal void UpdateHotspot(JsonObject draft)
+    {
+        if (Index < 0 || questions[Index]?["IsHotArea"]?.GetValue<bool>() != true ||
+            draft["Regions"] is not JsonArray regions) return;
+        var question = questions[Index]!.AsObject();
+        if (question["HotArea"] is not JsonObject hotspot)
+        {
+            hotspot = new JsonObject { ["Width"] = 900, ["Height"] = 550 };
+            question["HotArea"] = hotspot;
+        }
+        hotspot["MultipleTargets"] = draft["MultipleTargets"]?.GetValue<bool>() == true;
+        hotspot["Regions"] = regions.DeepClone();
+        UpdateAnswerAreaBackground(hotspot, draft);
+    }
+
+    private static void UpdateAnswerAreaBackground(JsonObject data, JsonObject draft)
+    {
+        if (draft["Background"] is JsonValue background) data["Background"] = background.GetValue<string>();
+        if (draft["Width"] is JsonValue width) data["Width"] = width.DeepClone();
+        if (draft["Height"] is JsonValue height) data["Height"] = height.DeepClone();
     }
 
     internal object? Choices()
@@ -491,6 +559,32 @@ internal sealed class BetaExam
         {
             if (!authored.Contains(questions[index]!.AsObject())) continue;
             var item = outputQuestions[index]!.AsObject();
+            if (item["IsSelectPlace"]?.GetValue<bool>() == true)
+            {
+                var placement = item["Pbq"];
+                var objects = (placement?["Objects"] as JsonArray ?? new JsonArray()).OfType<JsonObject>().ToArray();
+                var sources = objects.Where(o => o["IsTarget"]?.GetValue<bool>() != true)
+                    .Select(o => o["Id"]?.GetValue<string>()).Where(id => !string.IsNullOrEmpty(id)).ToHashSet();
+                var targets = objects.Where(o => o["IsTarget"]?.GetValue<bool>() == true).ToArray();
+                if ((string.IsNullOrWhiteSpace(item["Stem"]?.GetValue<string>()) &&
+                     string.IsNullOrEmpty(item["StemRich"]?.GetValue<string>())) ||
+                    string.IsNullOrEmpty(placement?["Background"]?.GetValue<string>()) ||
+                    targets.Length == 0 || targets.Any(target => !sources.Contains(target["CorrectSourceId"]?.GetValue<string>())))
+                    throw new InvalidDataException($"Select and Place question {index + 1} needs a prompt, background image, and a correct source for each target.");
+                continue;
+            }
+            if (item["IsHotArea"]?.GetValue<bool>() == true)
+            {
+                var hotspot = item["HotArea"];
+                var regions = hotspot?["Regions"] as JsonArray;
+                int correctRegions = regions?.Count(region => region?["IsCorrect"]?.GetValue<bool>() == true) ?? 0;
+                if ((string.IsNullOrWhiteSpace(item["Stem"]?.GetValue<string>()) &&
+                     string.IsNullOrEmpty(item["StemRich"]?.GetValue<string>())) ||
+                    string.IsNullOrEmpty(hotspot?["Background"]?.GetValue<string>()) || correctRegions == 0 ||
+                    (hotspot?["MultipleTargets"]?.GetValue<bool>() != true && correctRegions != 1))
+                    throw new InvalidDataException($"Hotspot question {index + 1} needs a prompt, a background image, and a valid answer key.");
+                continue;
+            }
             var choices = item["Choices"]!.AsArray();
             var rich = item["ChoiceRich"] as JsonArray;
             bool HasChoice(int i) => !string.IsNullOrWhiteSpace(choices[i]?.GetValue<string>()) ||
@@ -712,11 +806,17 @@ internal sealed class BetaExam
         }
     }
 
-    internal void SaveCopy(string destination, bool recovery = false)
+    internal void Save(string destination)
     {
         string target = Path.GetFullPath(destination);
-        if (SourcePath != null && string.Equals(Path.GetFullPath(SourcePath), target, StringComparison.OrdinalIgnoreCase))
-            throw new IOException("Choose a different filename for the exam copy.");
+        WriteExam(target, recovery: false);
+        SourcePath = target;
+    }
+
+    internal void SaveRecoveryCopy(string destination) => WriteExam(Path.GetFullPath(destination), recovery: true);
+
+    private void WriteExam(string target, bool recovery)
+    {
         string temporary = Path.Combine(Path.GetDirectoryName(target)!, $".certexam-{Guid.NewGuid():N}.cesx");
         try
         {

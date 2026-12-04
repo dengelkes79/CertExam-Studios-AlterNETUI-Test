@@ -15,6 +15,10 @@ public partial class MainWindow : Window
     private const string OpenLinkPrefix = "https://certexam.invalid/open-link?url=";
     private readonly WebBrowser browser = new("about:blank") { Dock = DockStyle.Fill, HasBorder = false };
     private BetaExam? exam;
+    private bool saveRecoveryAs;
+    private bool editorReady;
+    private bool closeApproved;
+    private Action<bool>? draftCloseDecision;
     private static readonly List<MainWindow> designerWindows = new();
     private readonly System.Runtime.CompilerServices.ConditionalWeakTable<BetaExam, RecoveryPath> recoveryPaths = new();
     private sealed record RecoveryPath(string FileName);
@@ -28,6 +32,12 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        Closing += (_, args) =>
+        {
+            if (closeApproved || !editorReady) return;
+            args.Cancel = true;
+            App.InvokeIdle(() => RequestDraftClose(approved => { if (approved) CloseApproved(); }));
+        };
         InitializeDetachedPanes();
         designerWindows.Add(this);
         Closed += (_, _) => designerWindows.Remove(this);
@@ -78,21 +88,41 @@ public partial class MainWindow : Window
             const string recentPrefix = "https://certexam.invalid/recent-exam/";
             if (url.StartsWith(recentPrefix, StringComparison.Ordinal))
                 App.InvokeIdle(() => Run(() => OpenRecentExam(Uri.UnescapeDataString(url[recentPrefix.Length..]))));
-            if (url == "https://certexam.invalid/save-exam-copy") App.InvokeIdle(() => Run(SaveExamCopy));
+            if (url == "https://certexam.invalid/save-exam") App.InvokeIdle(() => Run(() => SaveExam()));
+            if (url == "https://certexam.invalid/save-exam-as") App.InvokeIdle(() => Run(() => SaveExam(saveAs: true)));
             if (url == "https://certexam.invalid/autosave") App.InvokeIdle(AutosaveExam);
             if (url == "https://certexam.invalid/open-recovery") App.InvokeIdle(() => Run(() => OpenExam(AutosaveDirectory)));
             const string autosavePrefix = "https://certexam.invalid/autosave-settings/";
             if (url.StartsWith(autosavePrefix, StringComparison.Ordinal))
                 App.InvokeIdle(() => Run(() => SaveAutosaveSettings(url[autosavePrefix.Length..])));
             if (url == "https://certexam.invalid/print-exam") App.InvokeIdle(() => Run(PrintExam));
+            if (url == "https://certexam.invalid/import-pbqs") App.InvokeIdle(() => Run(ImportPerformanceQuestions));
             if (url == "https://certexam.invalid/new-exam") App.InvokeIdle(() => Run(NewExam));
-            if (url == "https://certexam.invalid/close-exam") App.InvokeIdle(CloseExam);
+            if (url == "https://certexam.invalid/close-exam")
+                App.InvokeIdle(() => RequestDraftClose(approved => { if (approved) CloseExam(); }));
+            const string titlePrefix = "https://certexam.invalid/draft-title/";
+            if (url.StartsWith(titlePrefix, StringComparison.Ordinal))
+            {
+                editorReady = true;
+                Title = Uri.UnescapeDataString(url[titlePrefix.Length..]);
+                return;
+            }
+            if (url == "https://certexam.invalid/draft-close/approve") App.InvokeIdle(() => FinishDraftClose(true));
+            if (url == "https://certexam.invalid/draft-close/cancel") App.InvokeIdle(() => FinishDraftClose(false));
+            if (url == "https://certexam.invalid/save-before-close")
+                App.InvokeIdle(() => SaveBeforeClose(completed => SaveExam(completed: completed)));
+            if (url == "https://certexam.invalid/draft-close/save-html")
+                App.InvokeIdle(() => SaveBeforeClose(completed => SaveDocument(completed)));
             if (url == "https://certexam.invalid/exit") App.InvokeIdle(ExitDesigner);
             if (url == "https://certexam.invalid/add-practice-set") App.InvokeIdle(() => Run(AddPracticeSet));
             const string casePrefix = "https://certexam.invalid/case/";
             if (url.StartsWith(casePrefix, StringComparison.Ordinal))
                 App.InvokeIdle(() => Run(() => EditCaseStudy(url[casePrefix.Length..])));
             if (url == "https://certexam.invalid/add-question/single") App.InvokeIdle(() => Run(() => AddQuestion(false)));
+            if (url == "https://certexam.invalid/add-question/select-place")
+                App.InvokeIdle(() => Run(() => AddQuestion(false, selectPlace: true)));
+            if (url == "https://certexam.invalid/add-question/hotspot")
+                App.InvokeIdle(() => Run(() => AddQuestion(false, hotspot: true)));
             if (url == "https://certexam.invalid/add-question/multiple") App.InvokeIdle(() => Run(() => AddQuestion(true)));
             const string organizePrefix = "https://certexam.invalid/organize/";
             if (url.StartsWith(organizePrefix, StringComparison.Ordinal))
@@ -101,7 +131,7 @@ public partial class MainWindow : Window
             if (url.StartsWith(questionPrefix, StringComparison.Ordinal) &&
                 int.TryParse(url.AsSpan(questionPrefix.Length), out int questionNumber))
                 App.InvokeIdle(() => Run(() => NavigateExam(questionNumber - 1)));
-            if (url == "https://certexam.invalid/save") App.InvokeIdle(() => Run(SaveDocument));
+            if (url == "https://certexam.invalid/save") App.InvokeIdle(() => Run(() => SaveDocument()));
             if (url.StartsWith(OpenLinkPrefix, StringComparison.Ordinal))
                 App.InvokeIdle(() => Run(() => OpenWebLink(url[OpenLinkPrefix.Length..])));
             if (url == "https://certexam.invalid/paste") App.InvokeIdle(() => Run(PasteFormatted));
@@ -194,36 +224,78 @@ public partial class MainWindow : Window
         browser.RunScriptAsync("window.closeExam();", null);
     }
 
-    private void ExitDesigner()
+    private void RequestDraftClose(Action<bool> decision)
     {
-        if (designerWindows.Count <= 1)
+        if (draftCloseDecision != null)
         {
-            Close();
+            decision(false);
             return;
         }
+        if (!editorReady)
+        {
+            decision(true);
+            return;
+        }
+        draftCloseDecision = decision;
+        Activate();
+        browser.RunScriptAsync("window.requestDraftClose();", null);
+    }
 
-        MessageBox.Show("Exit all Designer windows? Unsaved changes in other windows will be discarded.",
-            "CertExam Studio Designer", MessageBoxButtons.YesNo, MessageBoxDefaultButton.Button2, result =>
+    private void FinishDraftClose(bool approved)
+    {
+        var decision = draftCloseDecision;
+        draftCloseDecision = null;
+        decision?.Invoke(approved);
+    }
+
+    private void SaveBeforeClose(Action<Action<bool>> save)
+    {
+        if (draftCloseDecision == null) return;
+        Run(() =>
+        {
+            try { save(FinishDraftClose); }
+            catch
             {
-                if (result.Result != DialogResult.Yes) return;
-                var windows = designerWindows.ToArray();
-                for (int index = windows.Length - 1; index >= 0; index--)
-                    windows[index].Close();
-            });
+                FinishDraftClose(false);
+                throw;
+            }
+        });
+    }
+
+    private void CloseApproved()
+    {
+        closeApproved = true;
+        Close();
+    }
+
+    private void ExitDesigner()
+    {
+        var windows = designerWindows.Where(window => window != this).Prepend(this).ToArray();
+        void CheckWindow(int index)
+        {
+            if (index == windows.Length)
+            {
+                foreach (var window in windows.Reverse()) window.CloseApproved();
+                return;
+            }
+            windows[index].RequestDraftClose(approved => { if (approved) CheckWindow(index + 1); });
+        }
+        CheckWindow(0);
     }
 
     private void NewExam()
     {
         var created = BetaExam.Create();
-        ShowExamQuestion(created, -1, newExam: true);
+        ShowExamQuestion(created, -1, newExam: true, created: true);
         exam = created;
+        saveRecoveryAs = false;
     }
 
-    private void AddQuestion(bool multiple)
+    private void AddQuestion(bool multiple, bool hotspot = false, bool selectPlace = false)
     {
         if (exam is not { } current) return;
         string? practiceSet = CaptureExamQuestion(current);
-        int index = current.AddQuestion(multiple, practiceSet ?? current.PracticeSetId);
+        int index = current.AddQuestion(multiple, practiceSet ?? current.PracticeSetId, hotspot: hotspot, selectPlace: selectPlace);
         ShowExamQuestion(current, index, refreshWorkspace: true);
     }
 
@@ -253,7 +325,10 @@ public partial class MainWindow : Window
                 break;
             case "add-single":
             case "add-multiple":
-                int index = current.AddQuestion(parts[0] == "add-multiple", null, id);
+            case "add-hotspot":
+            case "add-select-place":
+                int index = current.AddQuestion(parts[0] == "add-multiple", null, id,
+                    hotspot: parts[0] == "add-hotspot", selectPlace: parts[0] == "add-select-place");
                 ShowExamQuestion(current, index, refreshWorkspace: true);
                 break;
             case "delete":
@@ -280,6 +355,37 @@ public partial class MainWindow : Window
                 }));
                 break;
         }
+    }
+
+    private void ImportPerformanceQuestions()
+    {
+        if (exam is not { } current) return;
+        CaptureExamQuestion(current);
+        var dialog = new OpenFileDialog { Filter = "CertExam Studio Exam (*.cesx)|*.cesx" };
+        dialog.ShowAsync(this, accepted => App.InvokeIdle(() =>
+        {
+            using (dialog)
+            {
+                if (!accepted || exam != current || dialog.FileName is not { Length: > 0 } path) return;
+                Run(() =>
+                {
+                    var (clip, caseStudyQuestions) = BetaExam.Open(path).CopyPerformanceQuestions();
+                    string caseMessage = caseStudyQuestions > 0
+                        ? $" {caseStudyQuestions} case-study PBQ(s) remain in the source exam."
+                        : "";
+                    if (clip == null)
+                    {
+                        MessageBox.Show("This exam has no standalone PBQs to import." + caseMessage, "Import PBQs");
+                        return;
+                    }
+                    int first = current.Count;
+                    var added = current.PastePracticeSet(clip);
+                    ShowExamQuestion(current, first, refreshWorkspace: true, addedPracticeSet: added);
+                    string message = $"Imported {clip.Questions.Length} PBQ(s) into {added.Title}." + caseMessage;
+                    browser.RunScriptAsync($"window.showImportResult({JsonSerializer.Serialize(message)});", null);
+                });
+            }
+        }));
     }
 
     private void AddPracticeSet()
@@ -385,7 +491,7 @@ public partial class MainWindow : Window
                 if (title.Length > 80) title = title[..80];
                 return new RecoveryPath(Path.Combine(AutosaveDirectory, $"{title} - {Guid.NewGuid():N}.cesx"));
             });
-            current.SaveCopy(recovery.FileName, recovery: true);
+            current.SaveRecoveryCopy(recovery.FileName);
             browser.RunScriptAsync("window.examAutosaved();", null);
         }
         catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException
@@ -431,7 +537,7 @@ public partial class MainWindow : Window
     }
 
     private void ShowExamQuestion(BetaExam current, int index, bool newExam = false, bool refreshWorkspace = false,
-        (string Id, string Title)? addedPracticeSet = null, string? selectedCaseStudy = null)
+        (string Id, string Title)? addedPracticeSet = null, string? selectedCaseStudy = null, bool created = false)
     {
         int previous = current.Index;
         current.Index = index;
@@ -444,8 +550,11 @@ public partial class MainWindow : Window
                 number = index + 1,
                 count = current.Count,
                 newExam,
+                created,
                 workspace = newExam || refreshWorkspace ? current.Workspace() : null,
                 choices = current.Choices(),
+                hotspot = current.Hotspot(),
+                selectPlace = current.SelectPlace(),
                 canPaste = current.HasCopiedQuestion,
                 addedSetId = addedPracticeSet?.Id,
                 addedSetTitle = addedPracticeSet?.Title,
@@ -485,6 +594,14 @@ public partial class MainWindow : Window
         if (!string.IsNullOrEmpty(answers) &&
             JsonSerializer.Deserialize<ChoiceDraft>(HtmlEntity.DeEntitize(answers)) is { Choices: { } choices, Correct: { } correct } draft)
             current.UpdateChoices(choices, correct, draft.Multiple, draft.Shuffle, draft.Complexity, draft.Objectives ?? [], draft.PreserveRich ?? []);
+        var hotspot = page.GetElementbyId("exam-navigation")?.GetAttributeValue("data-hotspot-draft", "");
+        if (!string.IsNullOrEmpty(hotspot) &&
+            System.Text.Json.Nodes.JsonNode.Parse(HtmlEntity.DeEntitize(hotspot)) is System.Text.Json.Nodes.JsonObject hotspotDraft)
+            current.UpdateHotspot(hotspotDraft);
+        var placement = page.GetElementbyId("exam-navigation")?.GetAttributeValue("data-placement-draft", "");
+        if (!string.IsNullOrEmpty(placement) &&
+            System.Text.Json.Nodes.JsonNode.Parse(HtmlEntity.DeEntitize(placement)) is System.Text.Json.Nodes.JsonObject placementDraft)
+            current.UpdateSelectPlace(placementDraft);
         var properties = page.GetElementbyId("exam-navigation")?.GetAttributeValue("data-exam-properties", "");
         if (!string.IsNullOrEmpty(properties) &&
             System.Text.Json.Nodes.JsonNode.Parse(HtmlEntity.DeEntitize(properties)) is System.Text.Json.Nodes.JsonObject values)
@@ -599,29 +716,56 @@ public partial class MainWindow : Window
         var opened = BetaExam.Open(path);
         ShowExamQuestion(opened, opened.Count > 0 ? 0 : -1, newExam: true);
         exam = opened;
+        saveRecoveryAs = !remember;
         if (remember) RememberExam(path);
     }
 
-    private void SaveExamCopy()
+    private void SaveExam(bool saveAs = false, Action<bool>? completed = null)
     {
-        if (exam is not { } current) return;
+        if (exam is not { } current)
+        {
+            completed?.Invoke(false);
+            return;
+        }
         CaptureExamQuestion(current);
+
+        void Write(string path)
+        {
+            current.Save(path);
+            saveRecoveryAs = false;
+            RememberExam(path);
+            browser.RunScriptAsync($"window.examSaved({(completed != null ? "true" : "false")});", null);
+        }
+
+        if (!saveAs && !saveRecoveryAs && current.SourcePath is { } source)
+        {
+            Write(source);
+            return;
+        }
+
         var dialog = new SaveFileDialog
         {
             Filter = "CertExam Studio Exam (*.cesx)|*.cesx",
-            FileName = current.SourcePath == null ? "New Exam.cesx" : Path.GetFileNameWithoutExtension(current.SourcePath) + " - Beta copy.cesx"
+            FileName = current.SourcePath == null ? "New Exam.cesx" : Path.GetFileName(current.SourcePath)
         };
         dialog.ShowAsync(this, accepted => App.InvokeIdle(() =>
         {
             using (dialog)
             {
-                if (!accepted || dialog.FileName is not { Length: > 0 } path) return;
-                Run(() =>
+                bool saved = false;
+                try
                 {
-                    current.SaveCopy(path);
-                    RememberExam(path);
-                    browser.RunScriptAsync("window.examCopySaved();", null);
-                });
+                    if (!accepted || dialog.FileName is not { Length: > 0 } path) return;
+                    Run(() =>
+                    {
+                        Write(path);
+                        saved = true;
+                    });
+                }
+                finally
+                {
+                    if (!saved) completed?.Invoke(false);
+                }
             }
         }));
     }
@@ -645,7 +789,7 @@ public partial class MainWindow : Window
         }));
     }
 
-    private void SaveDocument()
+    private void SaveDocument(Action<bool>? completed = null)
     {
         var page = new HtmlDocument();
         page.LoadHtml(browser.PageSource ?? "");
@@ -660,12 +804,21 @@ public partial class MainWindow : Window
         {
             using (dialog)
             {
-                if (!accepted || dialog.FileName is not { Length: > 0 } path) return;
-                Run(() =>
+                bool saved = false;
+                try
                 {
-                    File.WriteAllText(path, html);
-                    browser.RunScriptAsync("window.documentSaved();", null);
-                });
+                    if (!accepted || dialog.FileName is not { Length: > 0 } path) return;
+                    Run(() =>
+                    {
+                        File.WriteAllText(path, html);
+                        browser.RunScriptAsync("window.documentSaved();", null);
+                        saved = true;
+                    });
+                }
+                finally
+                {
+                    completed?.Invoke(saved);
+                }
             }
         }));
     }

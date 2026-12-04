@@ -25,8 +25,9 @@ public partial class MainWindow
 
     private void InitializeDetachedPanes()
     {
-        Closing += (_, _) =>
+        Closing += (_, args) =>
         {
+            if (args.Cancel) return;
             closingPanes = true;
             foreach (var pane in detachedPanes)
                 pane?.Window.Close();
@@ -379,7 +380,7 @@ public partial class MainWindow
             document.addEventListener('keydown', event => {
               if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
               const key = (event.shiftKey ? 'Shift+' : '') + event.code;
-              if (!['KeyN', 'KeyO', 'KeyW', 'KeyP', 'Shift+KeyS', 'Shift+KeyL'].includes(key)) return;
+              if (!['KeyN', 'KeyO', 'KeyW', 'KeyP', 'KeyS', 'Shift+KeyS', 'Shift+KeyL'].includes(key)) return;
               event.preventDefault();
               if (!event.repeat) window.location.href = route + 'shortcut/' + encodeURIComponent(key);
             });
@@ -390,9 +391,14 @@ public partial class MainWindow
               inputTimer = setTimeout(() => send('input',field),120);
             });
             root.addEventListener('change', event => {
-              if (event.target.dataset.paneKey) send('change',event.target);
+              if (event.target.dataset.paneKey && !event.target.matches('[data-format="fontSize"]'))
+                send('change',event.target);
             });
             root.addEventListener('keydown', event => {
+              if (event.key === 'Enter' && !event.isComposing && event.target.matches('[data-format="fontSize"]')) {
+                event.preventDefault();
+                send('change',event.target);
+              }
               if (event.key === 'Enter' && event.target.matches('input[type="search"]')) {
                 event.preventDefault();
                 clearTimeout(inputTimer);

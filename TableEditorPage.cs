@@ -16,6 +16,40 @@ internal static class TableEditorPage
 
             .editor { min-height: 160px; padding: 18px; background: white; border: 1px solid #b5bdd0; border-radius: 8px; overflow: auto }
             .editor-frame { position: relative }
+            #hotspot-dialog { width: min(1100px, 92vw); height: min(720px, 88vh); overflow: auto }
+            #hotspot-dialog h2 { margin-top: 0 }
+            #hotspot-dialog[data-placement] { width:min(1500px,92vw); height:84vh; border:1px solid #b7afc6; border-radius:10px }
+            #placement-tabs, #placement-tools { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0 }
+            #placement-tabs [aria-selected=true] { background:#e4d9fa; border-color:#665986 }
+            [data-placement] #answer-area-layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(210px,28%); gap:12px }
+            [data-placement] #answer-area-scroller { overflow:auto; height:48vh; border:1px solid #ded6ea; padding:8px; background:#f7f3fb }
+            [data-placement] #hotspot-region-list { overflow:auto; max-height:48vh; margin:0 }
+            [data-placement] #hotspot-region-list input { max-width:110px }
+            .hotspot-editor-region[data-active] { z-index:1; overflow:visible; outline:2px solid #38226e }
+            #placement-size { margin:8px 0 }
+            #placement-size input { width:72px }
+            #designer-candidate { width:min(1000px,87vw); max-height:85vh; overflow:auto; border:1px solid #665986; border-radius:8px }
+            #designer-candidate::backdrop { background:#242a3d80 }
+            #designer-candidate h2 { margin-top:0 }
+            #placement-image-frame { position:absolute; inset:0; outline:1px solid #665986; pointer-events:none }
+            #placement-image-frame .resize-dot { pointer-events:auto; touch-action:none }
+            .resize-dot { position:absolute; width:9px; height:9px; border:1px solid #38226e; background:white; transform:translate(-50%,-50%) }
+            .editor-crop { position:absolute; inset:0; overflow:hidden; pointer-events:none }
+            @media(max-width:700px) {
+              [data-placement] #answer-area-layout { grid-template-columns:1fr }
+              [data-placement] #answer-area-scroller { height:30vh }
+              [data-placement] #hotspot-region-list { max-height:20vh }
+            }
+            #hotspot-editor-board { position: relative; max-width: 100%; outline: 1px solid #b7afc6;
+              background: white; cursor: crosshair; touch-action: none; user-select: none; margin: 12px 0; }
+            #hotspot-editor-board img { position: absolute; width: 100%; height: 100%; pointer-events: none; }
+            .hotspot-editor-region { position: absolute; box-sizing: border-box; border: 2px solid #594897;
+              background: #59489726; color: #20134e; font-weight: 700; pointer-events: none; overflow: hidden; }
+            .hotspot-editor-region[data-correct] { border-color: #176339; background: #17633935; }
+            #hotspot-region-list { padding-left: 28px }
+            #hotspot-region-list li { margin: 5px 0 }
+            #hotspot-region-list label { display: inline-flex; align-items: center; margin-right: 8px; gap: 3px }
+            #hotspot-editor-error { color: #9a2c29 }
             .editor[contenteditable="true"] { resize: vertical }
             .editor-resize-edge { position: absolute; bottom: 0; left: 2px; right: 17px; height: 8px;
               border: 0; border-bottom: 2px solid #b5bdd0; background: transparent; padding: 0;
@@ -100,7 +134,23 @@ internal static class TableEditorPage
             .toolbar-group .toolbar-icon { display: inline-grid; place-items: center; width: 33px; padding: 0 }
             .toolbar-icon svg { width: 18px; height: 18px; stroke-width: 1.5; pointer-events: none }
 
-            .format-toolbar { padding: 8px; background: #f5f0fc; border-radius: 8px; margin: 12px 0 }
+            .format-toolbar { padding: 5px 6px; gap: 5px; background: #f7f3fb;
+              border: 1px solid #e2ddeb; border-radius: 6px; margin: 10px 0 }
+            .format-group { display: inline-flex; align-items: center; gap: 2px }
+            .format-group + .format-group { border-left: 1px solid #d6cede; padding-left: 6px }
+            .format-group .format-icon { width: 28px; height: 28px; padding: 0; border-color: transparent;
+              display: inline-grid; place-items: center; background: transparent; font-size: 15px }
+            .format-group .format-icon:hover { background: #eee4f9 }
+            .format-group .format-icon[aria-pressed="true"] { background: #e4d9fa; border-color: #b7afc6 }
+            .format-group select { height: 28px; padding: 2px 5px }
+            .format-group [data-format="fontName"] { width: 142px }
+            .format-group [data-format="fontSize"] { width: 88px }
+            .format-group input[type="color"] { width: 28px; height: 28px; padding: 3px }
+            .paragraph-lines { display: grid; gap: 2px; width: 14px }
+            .paragraph-lines i { width: 100%; height: 1px; background: currentColor }
+            .paragraph-lines i:nth-child(even) { width: 65% }
+            [data-command="justifyCenter"] .paragraph-lines { justify-items: center }
+            [data-command="justifyRight"] .paragraph-lines { justify-items: end }
             .explorer-actions, .explorer-find { padding: 8px 10px 0 }
             .explorer-actions .explorer-icon {
               display: inline-grid; place-items: center; width: 29px; height: 29px; padding: 0 }
@@ -151,7 +201,6 @@ internal static class TableEditorPage
             .panel-heading { margin: 0; padding: 12px 14px; background: #e9e1f9 }
             .pane-header { display: flex; align-items: center; justify-content: space-between; gap: 4px; background: #e9e1f9 }
             .pane-header .panel-heading { min-width: 0; padding-right: 0 }
-            .pane-toggle { margin-right: 6px; padding: 4px 6px; font-size: 12px }
             #workspace[data-no-docked] { grid-template-columns: minmax(0, 1fr) }
             #workspace[data-no-docked] > :is(#explorer, #sidebar-resize) { display: none }
             #workspace > #explorer .pane-header, .bar-grip { cursor: grab; touch-action: none; user-select: none }
@@ -267,17 +316,18 @@ internal static class TableEditorPage
         <body>
           <nav id="application-menu" class="menu-bar" aria-label="Application menu">
             <span class="bar-grip" title="Drag to undock the menu bar" aria-hidden="true">⠿</span>
-            <button class="pane-toggle" type="button" hidden>Dock</button>
             <details><summary>File</summary><div class="menu-items">
               <button type="button" id="new-window">New Window</button>
               <button type="button" id="new-exam" aria-keyshortcuts="Control+N">New Exam <kbd>Ctrl+N</kbd></button>
               <button type="button" data-action="open-exam" aria-keyshortcuts="Control+O">Open Exam… <kbd>Ctrl+O</kbd></button>
               <button type="button" id="close-exam" aria-keyshortcuts="Control+W" disabled>Close Exam <kbd>Ctrl+W</kbd></button>
-              <button type="button" data-action="save-exam-copy" aria-keyshortcuts="Control+Shift+S" disabled>Save Exam Copy… <kbd>Ctrl+Shift+S</kbd></button>
+              <button type="button" data-action="save-exam" aria-keyshortcuts="Control+S" disabled>Save <kbd>Ctrl+S</kbd></button>
+              <button type="button" id="save-exam-as" aria-keyshortcuts="Control+Shift+S" disabled>Save As… <kbd>Ctrl+Shift+S</kbd></button>
               <hr>
               <button type="button" data-action="print-exam" aria-keyshortcuts="Control+P" disabled>Print / Export PDF… <kbd>Ctrl+P</kbd></button>
               <hr>
               <button type="button" id="autosave-settings">Auto Save Settings…</button>
+              <button type="button" id="import-pbqs" disabled>Import PBQs from Exam...</button>
               <button type="button" id="open-recovery">Open Recovery Copy…</button>
               <hr>
               <button id="open" type="button">Open HTML…</button>
@@ -311,14 +361,13 @@ internal static class TableEditorPage
           </nav>
           <div id="exam-toolbar" class="toolbar" aria-label="Exam actions">
             <span class="bar-grip" title="Drag to undock the toolbar" aria-hidden="true">⠿</span>
-            <button class="pane-toggle" type="button" hidden>Dock</button>
             <div class="toolbar-group" role="group" aria-label="Exam files">
               <button id="open-exam" class="toolbar-icon" type="button" title="Open Exam" aria-label="Open Exam">
                 <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-linejoin="round" aria-hidden="true">
                   <path d="M2 15.5V4.5h5l2 2h7v2M2 15.5h13.5l2.5-7H5z"/>
                 </svg>
               </button>
-              <button id="save-exam-copy" class="toolbar-icon" type="button" title="Save Exam Copy" aria-label="Save Exam Copy" disabled>
+              <button id="save-exam" class="toolbar-icon" type="button" title="Save exam" aria-label="Save exam" disabled>
                 <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-linejoin="round" aria-hidden="true">
                   <path d="M4 2.5h9l2.5 2.5v12.5H4zM6.5 2.5v5h6v-5M6.5 17.5v-6H13v6"/>
                 </svg>
@@ -338,7 +387,6 @@ internal static class TableEditorPage
               <section class="workspace-card">
                 <div class="pane-header">
                   <h2 class="panel-heading">Exam Explorer</h2>
-                  <button type="button" class="pane-toggle" aria-label="Undock Exam Explorer">Undock</button>
                 </div>
                 <div class="explorer-actions">
                   <button type="button" class="explorer-icon" id="add-practice-set" title="Add Practice Set" aria-label="Add Practice Set" disabled>
@@ -370,7 +418,6 @@ internal static class TableEditorPage
               <section id="explorer-details" class="workspace-card">
                 <div class="pane-header">
                   <h2 class="panel-heading">Properties</h2>
-                  <button type="button" class="pane-toggle" aria-label="Undock Properties">Undock</button>
                 </div>
                 <dl id="exam-summary" hidden>
                   <dt>Type</dt><dd id="summary-exam-type">Standard Exam</dd>
@@ -471,15 +518,8 @@ internal static class TableEditorPage
             </form>
             <div id="format-toolbar" class="format-toolbar" aria-label="Formatting Toolbar">
             <span class="bar-grip" title="Drag to undock the formatting toolbar" aria-hidden="true">⠿</span>
-            <button class="pane-toggle" type="button" hidden>Dock</button>
-            <button type="button" data-command="bold"><b>Bold</b></button>
-            <button type="button" data-command="italic"><i>Italic</i></button>
-            <button type="button" data-command="underline"><u>Underline</u></button>
-            <button type="button" id="insert-link" title="Insert or edit link (Ctrl+K)" aria-keyshortcuts="Control+K Meta+K">
-              <span aria-hidden="true">🔗</span> Link
-            </button>
-            <label class="format-field">Font
-              <select data-format="fontName">
+            <div class="format-group" role="group" aria-label="Font and size">
+              <select data-format="fontName" aria-label="Font family" title="Font family">
                 <option value="">Choose font</option>
                 <option value="sans-serif">Sans serif</option>
                 <option value="serif">Serif</option>
@@ -488,16 +528,39 @@ internal static class TableEditorPage
                 <option value="Georgia, serif">Georgia</option>
                 <option value="Consolas, monospace">Consolas</option>
               </select>
-            </label>
-            <label class="format-field">Size
-              <select data-format="fontSize">
-                <option value="">Choose size</option>
-                <option value="1">10 px</option><option value="2">13 px</option>
-                <option value="3">16 px</option><option value="4">18 px</option>
-                <option value="5">24 px</option><option value="6">32 px</option><option value="7">48 px</option>
+              <input type="text" inputmode="decimal" list="font-size-presets" data-format="fontSize" aria-label="Font size in points"
+                     title="Font size in points. Press Enter to apply.">
+              <datalist id="font-size-presets">
+                <option value="7.5"></option><option value="9.75"></option><option value="10"></option><option value="11"></option><option value="12"></option>
+                <option value="13.5"></option><option value="14"></option><option value="18"></option><option value="24"></option><option value="36"></option>
+              </datalist>
+            </div>
+            <div class="format-group" role="group" aria-label="Text formatting">
+              <button type="button" class="format-icon" data-command="bold" aria-label="Bold" title="Bold" aria-pressed="false"><b>B</b></button>
+              <button type="button" class="format-icon" data-command="italic" aria-label="Italic" title="Italic" aria-pressed="false"><i>I</i></button>
+              <button type="button" class="format-icon" data-command="underline" aria-label="Underline" title="Underline" aria-pressed="false"><u>U</u></button>
+              <input type="color" data-format="foreColor" aria-label="Text color" title="Text color" value="#242a3d">
+              <span id="color-state" aria-live="polite"></span>
+            </div>
+            <div class="format-group" role="group" aria-label="Paragraph formatting">
+              <button type="button" class="format-icon" data-command="justifyLeft" aria-label="Align left" title="Align left" aria-pressed="false"><span class="paragraph-lines" aria-hidden="true"><i></i><i></i><i></i><i></i></span></button>
+              <button type="button" class="format-icon" data-command="justifyCenter" aria-label="Center" title="Center" aria-pressed="false"><span class="paragraph-lines" aria-hidden="true"><i></i><i></i><i></i><i></i></span></button>
+              <button type="button" class="format-icon" data-command="justifyRight" aria-label="Align right" title="Align right" aria-pressed="false"><span class="paragraph-lines" aria-hidden="true"><i></i><i></i><i></i><i></i></span></button>
+              <button type="button" class="format-icon" data-command="insertUnorderedList" aria-label="Bulleted list" title="Bulleted list" aria-pressed="false">•☰</button>
+              <button type="button" class="format-icon" data-command="insertOrderedList" aria-label="Numbered list" title="Numbered list" aria-pressed="false">¹☰</button>
+              <select data-format="lineSpacing" aria-label="Line spacing" title="Line spacing">
+                <option value="" selected disabled>Line spacing</option>
+                <option value="1">1.0 (Single)</option>
+                <option value="1.15">1.15</option>
+                <option value="1.5">1.5</option>
+                <option value="2">2.0 (Double)</option>
               </select>
-            </label>
-            <label class="format-field">Text color <input type="color" data-format="foreColor" value="#242a3d"><span id="color-state" aria-live="polite"></span></label>
+            </div>
+            <div class="format-group" role="group" aria-label="Links">
+              <button type="button" class="format-icon" id="insert-link" title="Insert or edit link (Ctrl+K)" aria-label="Insert or edit link" aria-keyshortcuts="Control+K Meta+K">
+                <span aria-hidden="true">🔗</span>
+              </button>
+            </div>
             </div>
             <p id="instructions">Type or paste formatted content, including editable Word tables, into either section.</p>
             <h2 id="question-heading">Question</h2>
@@ -506,6 +569,8 @@ internal static class TableEditorPage
                 aria-labelledby="question-heading" aria-describedby="instructions"></div>
               <button type="button" class="editor-resize-edge" aria-label="Resize Question height"></button>
             </div>
+            <button id="edit-hotspot" type="button" hidden>Edit Hotspot...</button>
+            <button id="edit-select-place" type="button" hidden>Edit Select and Place...</button>
             <section id="question-answers" hidden>
               <h2>Answer choices</h2>
               <p id="answer-instructions"></p>
@@ -527,6 +592,59 @@ internal static class TableEditorPage
               </div>
             </section>
           </main>
+          <dialog id="hotspot-dialog" aria-labelledby="hotspot-editor-heading">
+            <form id="hotspot-form">
+              <h2 id="hotspot-editor-heading" tabindex="-1" autofocus>Edit Hotspot</h2>
+              <div id="placement-tabs" role="tablist" aria-label="Select and Place designer" hidden>
+                <button type="button" id="placement-design" role="tab" aria-selected="true" aria-controls="answer-area-layout">Question Design</button>
+                <button type="button" id="placement-solution" role="tab" aria-selected="false" aria-controls="answer-area-layout">Solution</button>
+              </div>
+              <p id="answer-area-instructions"></p>
+              <label>Background image <input id="hotspot-background" type="file" accept=".png,.jpg,.jpeg,.gif,.bmp"></label>
+              <label id="placement-kind" hidden>Draw <select id="placement-tool">
+                <option value="move">Select / Move</option><option value="image">Resize image</option><option value="source">Draw source (blue)</option><option value="target">Draw target (red)</option>
+                <option value="assign" hidden>Assign by dragging</option>
+              </select></label>
+              <label><input id="hotspot-multiple" type="checkbox"> Allow multiple selections</label>
+              <div id="placement-tools" hidden>
+                <button type="button" id="placement-undo">Undo</button><button type="button" id="placement-redo">Redo</button>
+                <button type="button" id="placement-delete">Delete selected</button>
+                <button type="button" id="placement-out" aria-label="Zoom out">-</button>
+                <button type="button" id="placement-in" aria-label="Zoom in">+</button>
+                <button type="button" id="placement-actual">100%</button><button type="button" id="placement-fit">Fit</button>
+                <output id="placement-scale"></output>
+                <button type="button" id="placement-preview">Student Preview</button>
+              </div>
+              <div id="answer-area-layout">
+                <div id="answer-area-scroller"><div id="hotspot-editor-board" aria-label="Answer-area image"></div></div>
+                <div>
+                  <ol id="hotspot-region-list" aria-label="Answer-area regions"></ol>
+                  <div id="placement-size" hidden>
+                    <label>Width <input id="placement-width" type="number" min="3" step="any" aria-label="Canvas width"></label>
+                    <label>Height <input id="placement-height" type="number" min="3" step="any" aria-label="Canvas height"></label>
+                    <button type="button" id="placement-resize">Resize canvas</button>
+                  </div>
+                </div>
+              </div>
+              <p id="hotspot-editor-error" role="alert" hidden></p>
+              <button type="submit">Apply</button>
+              <button id="cancel-hotspot" type="button">Cancel</button>
+            </form>
+          </dialog>
+          <dialog id="designer-candidate" aria-labelledby="designer-candidate-title">
+            <h2 id="designer-candidate-title">Candidate Response</h2>
+            <div id="designer-candidate-content"></div>
+            <form method="dialog"><button>Close Preview</button></form>
+          </dialog>
+          <dialog id="close-draft-dialog" aria-labelledby="close-draft-title">
+            <form method="dialog">
+              <h2 id="close-draft-title">Save changes?</h2>
+              <p>Save your changes before closing?</p>
+              <button value="save">Save</button>
+              <button value="discard">Don't Save</button>
+              <button value="cancel" autofocus>Cancel</button>
+            </form>
+          </dialog>
           <footer class="status-bar" aria-label="Workspace status">
             <span id="status" role="status">Ready</span><span id="status-question-count">Questions: 0</span><span>CertExam Studio</span>
           </footer>
@@ -534,6 +652,23 @@ internal static class TableEditorPage
             <style>:host{display:block;font:16px system-ui,sans-serif;color:#17213b;background:#fff;margin:12px;overflow-wrap:anywhere}p{margin:0 0 .55em}span,p{white-space:pre-wrap}table{border-collapse:collapse;max-width:100%}td{vertical-align:top;padding:.2em .45em}img{max-width:100%;height:auto;vertical-align:middle}img[height]{object-fit:contain}ol,ul{margin-top:.2em}header{margin:-12px -12px 0;padding:16px 24px;background:#2f266e;color:white}header strong{font-size:26px}main{padding:4px 12px 24px}h1{font-size:26px;margin-bottom:6px}fieldset{border:0;padding:12px 0;margin:0}legend{font-weight:600}.choice{display:flex;align-items:flex-start;padding:5px 0}.choice input{margin:4px 10px 0 0}.choice section,.choice p{display:inline;margin:0}.training-score{font-weight:700;color:#2f266e}.choice.correct{color:#176339;background:#eef8f0}.choice.incorrect{color:#9a2c29;background:#fff0ee}.answer-panel{margin-top:18px;padding:16px;border:1px solid #e3d9ad;background:#fff9e1}.answer-panel h2{margin:0 0 10px;font-size:20px}.answer-panel .explanation{white-space:pre-wrap}
               main{padding-top:16px}
               .exam-title[hidden]{display:none}
+              .hotspot-board{position:relative;max-width:100%;background:#fff;border:1px solid #d8d4e4;margin-top:8px;box-sizing:border-box}
+              .hotspot-board img{display:block;width:100%;height:100%;object-fit:fill}
+              .hotspot-region{position:absolute;padding:0;border:2px solid transparent;border-radius:3px;background:transparent;cursor:pointer}
+              .hotspot-region:hover,.hotspot-region:focus-visible{border-color:#554492}
+              .hotspot-region[aria-pressed=true]{border-color:#3266b4;background:#3266b440}
+              .hotspot-region.correct{border-color:#176339;background:#17633935}
+              .hotspot-region.incorrect{border-color:#b83b42;background:#b83b4235}
+              .placement-source,.placement-target{overflow:hidden;touch-action:manipulation}
+              .placement-source{cursor:grab}
+              .placement-target{border:2px dashed #665986}
+              .placement-target.drop-ready{background:#3266b440;border-color:#3266b4}
+              .placement-crop{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+              .placement-crop img{position:absolute;max-width:none}
+              .candidate-response{width:min(1000px,86vw);max-height:85vh;border:1px solid #665986;border-radius:8px;color:inherit}
+              .candidate-response::backdrop{background:#242a3d80}
+              .candidate-response h2{margin-top:0}
+              .candidate-response footer{display:flex;justify-content:flex-end;gap:8px}
               .preview-actions{display:flex;gap:12px;align-items:center;margin-top:12px}
               .preview-actions button{font:inherit;padding:6px 12px}
               .answer-panel[hidden], fieldset[hidden], .preview-actions[hidden]{display:none}
@@ -595,7 +730,7 @@ internal static class TableEditorPage
               <button type="button" data-menu-format="italic">Italic</button>
               <button type="button" data-menu-format="underline">Underline</button>
               <label>Family <select data-menu-format="fontName" aria-label="Font family"></select></label>
-              <label>Size <select data-menu-format="fontSize" aria-label="Font size"></select></label>
+              <label>Size <input type="text" inputmode="decimal" data-menu-format="fontSize" aria-label="Font size in points"></label>
               <label>Text color <input type="color" data-menu-format="foreColor"></label>
             </div>
             <button type="button" id="open-image-menu" data-mnemonic="i" aria-keyshortcuts="Alt+I" aria-expanded="false" aria-controls="image-actions"><span><u>I</u>mage</span></button>
@@ -622,6 +757,8 @@ internal static class TableEditorPage
             <form id="question-type-form">
               <label><input type="radio" name="question-type" value="single" checked> Multiple Choice (Single Select)</label>
               <label><input type="radio" name="question-type" value="multiple"> Multiple Choice (Multiple Select)</label>
+              <label><input type="radio" name="question-type" value="hotspot"> Hotspot</label>
+              <label><input type="radio" name="question-type" value="select-place"> Select and Place (Drag and Drop)</label>
               <button type="button" id="cancel-question-type">Cancel</button>
               <button type="submit" id="create-question">Create Question</button>
             </form>
@@ -937,6 +1074,13 @@ internal static class TableEditorPage
                   imageMenu.hidden = true;
                   applyFormatting(command);
                 };
+              } else if (command === 'fontSize') {
+                control.onkeydown = event => {
+                  if (event.key !== 'Enter' || event.isComposing) return;
+                  event.preventDefault();
+                  imageMenu.hidden = true;
+                  applyPointSize(control.value);
+                };
               } else {
                 control.onchange = () => {
                   if (!control.value) return;
@@ -1178,7 +1322,6 @@ internal static class TableEditorPage
             const sizeField = document.querySelector('[data-format="fontSize"]');
             const colorField = document.querySelector('[data-format="foreColor"]');
             const colorState = document.getElementById('color-state');
-            const fontSizes = [10, 13, 16, 18, 24, 32, 48];
 
             function showField(field, label, supportedValue) {
               field.querySelector('[data-current]')?.remove();
@@ -1194,6 +1337,8 @@ internal static class TableEditorPage
             }
 
             function updateToolbar(range) {
+              for (const button of formatting)
+                button.setAttribute('aria-pressed', String(document.queryCommandState(button.dataset.command)));
               const elements = [];
               if (!range.collapsed) {
                 const walker = document.createTreeWalker(focused, NodeFilter.SHOW_TEXT);
@@ -1218,8 +1363,13 @@ internal static class TableEditorPage
                 firstFamily(option.value).toLowerCase() === firstFamily(family).toLowerCase());
               showField(fontField, family ? firstFamily(family) : 'Mixed fonts', font?.value);
               const size = common('fontSize');
-              const sizeIndex = size ? fontSizes.indexOf(parseFloat(size)) : -1;
-              showField(sizeField, size || 'Mixed sizes', sizeIndex >= 0 ? String(sizeIndex + 1) : null);
+              const pixels = size ? parseFloat(size) : NaN;
+              // A CSS inch is 96 pixels or 72 points, regardless of display scaling.
+              const points = Math.round(pixels * 75) / 100;
+              if (document.activeElement !== sizeField) {
+                sizeField.value = Number.isFinite(points) ? points + ' pt' : '';
+                sizeField.placeholder = Number.isFinite(points) ? '' : 'Mixed';
+              }
               const color = common('color');
               const rgb = color?.match(/^rgb\(\s*(\d+),\s*(\d+),\s*(\d+)\s*\)$/);
               if (rgb) colorField.value = '#' + rgb.slice(1).map(x => Number(x).toString(16).padStart(2,'0')).join('');
@@ -1239,6 +1389,117 @@ internal static class TableEditorPage
                 selectionRange = range.cloneRange();
                 updateToolbar(range);
               }
+            }
+
+            function applyLineSpacing(value) {
+              if (preview || !['1', '1.15', '1.5', '2'].includes(value)) return;
+              const range = selectionRange;
+              if (!range || !focused.contains(range.commonAncestorContainer)) return;
+              restoreMenuSelection();
+
+              const paragraphSelector = 'div, section, p, h1, h2, h3, li, td, th';
+              const paragraphs = new Set();
+              const looseNodes = new Set();
+              function addParagraph(node) {
+                const element = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
+                const paragraph = element.closest(paragraphSelector);
+                if (paragraph && paragraph !== focused && focused.contains(paragraph)) {
+                  paragraphs.add(paragraph);
+                } else if (node !== focused) {
+                  while (node.parentNode !== focused) node = node.parentNode;
+                  looseNodes.add(node);
+                }
+              }
+
+              if (range.collapsed) {
+                const node = range.startContainer;
+                addParagraph(node === focused ? node.childNodes[range.startOffset] ?? node.lastChild ?? node : node);
+              } else {
+                const walker = document.createTreeWalker(focused, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+                for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+                  if (!range.intersectsNode(node)) continue;
+                  if (node.nodeType === Node.TEXT_NODE) {
+                    if (!node.data.trim() ||
+                        (node === range.startContainer && range.startOffset === node.length) ||
+                        (node === range.endContainer && range.endOffset === 0)) continue;
+                  } else if (!node.matches('br, img')) continue;
+                  addParagraph(node);
+                }
+              }
+
+              // Store spacing on a block even when the pasted content has only inline markup.
+              if (looseNodes.size) {
+                const start = [range.startContainer, range.startOffset];
+                const end = [range.endContainer, range.endOffset];
+                let run = [];
+                const wrapRun = () => {
+                  if (run.some(node => looseNodes.has(node))) {
+                    const paragraph = document.createElement('div');
+                    focused.insertBefore(paragraph, run[0]);
+                    paragraph.append(...run);
+                    paragraphs.add(paragraph);
+                  }
+                  run = [];
+                };
+                for (const child of [...focused.childNodes]) {
+                  if (child.nodeType === Node.ELEMENT_NODE && child.matches(paragraphSelector + ', ul, ol, table'))
+                    wrapRun();
+                  else run.push(child);
+                }
+                wrapRun();
+                if (start[0] !== focused && end[0] !== focused) {
+                  range.setStart(...start);
+                  range.setEnd(...end);
+                  const selection = window.getSelection();
+                  selection.removeAllRanges();
+                  selection.addRange(range);
+                }
+              }
+              for (const paragraph of paragraphs) {
+                paragraph.style.lineHeight = value;
+                paragraph.style.marginTop = '0';
+                paragraph.style.marginBottom = '0';
+                for (const inline of paragraph.querySelectorAll('[style]')) {
+                  if (inline.closest(paragraphSelector) === paragraph) inline.style.removeProperty('line-height');
+                }
+              }
+              if (!paragraphs.size) return;
+              dirty = true;
+              rememberSelection();
+            }
+
+            function applyPointSize(value) {
+              if (preview) return;
+              const match = value.trim().match(/^(\d+(?:[.,]\d+)?|[.,]\d+)\s*(?:pt)?$/i);
+              const points = match ? Number(match[1].replace(',', '.')) : NaN;
+              if (!Number.isFinite(points) || points <= 0) {
+                status.textContent = 'Enter a font size greater than zero.';
+                return;
+              }
+              const range = selectionRange;
+              if (!range || range.collapsed || !focused.contains(range.commonAncestorContainer)) {
+                status.textContent = 'Select text to change its font size.';
+                return;
+              }
+              restoreMenuSelection();
+              // Let the editing engine split the selected runs before replacing its legacy size marker.
+              const marker = 'font[size="7"]';
+              const existing = new Set(focused.querySelectorAll(marker));
+              document.execCommand('styleWithCSS', false, false);
+              try {
+                if (document.execCommand('fontSize', false, '7')) {
+                  for (const font of focused.querySelectorAll(marker)) {
+                    if (existing.has(font)) continue;
+                    font.removeAttribute('size');
+                    font.style.fontSize = points + 'pt';
+                  }
+                  dirty = true;
+                  status.textContent = 'Font size set to ' + points + ' pt.';
+                }
+              } finally {
+                document.execCommand('styleWithCSS', false, true);
+              }
+              rememberSelection();
             }
 
             function applyFormatting(command, value = null) {
@@ -1348,9 +1609,23 @@ internal static class TableEditorPage
             }
             for (const field of formatFields) {
               field.addEventListener('pointerdown', rememberSelection);
-              field.addEventListener('change', () => {
-                if (field.value) applyFormatting(field.dataset.format, field.value);
-              });
+              if (field === sizeField) {
+                field.addEventListener('focus', () => field.select());
+                field.addEventListener('keydown', event => {
+                  if (event.key !== 'Enter' || event.isComposing) return;
+                  event.preventDefault();
+                  applyPointSize(field.value);
+                });
+              } else {
+                field.addEventListener('change', () => {
+                  if (field.dataset.format === 'lineSpacing') {
+                    applyLineSpacing(field.value);
+                    field.value = '';
+                  } else if (field.value) {
+                    applyFormatting(field.dataset.format, field.value);
+                  }
+                });
+              }
             }
             window.documentSaved = () => { dirty = false; status.textContent = 'Draft saved.'; };
             function cleanMarkup(html) {
@@ -1359,7 +1634,7 @@ internal static class TableEditorPage
                 'STRONG','B','FONT','EM','I','U','S','SUB','SUP','UL','OL','LI','IMG','A','H1','H2','H3']);
               const blocked = new Set(['SCRIPT','STYLE','IFRAME','OBJECT','EMBED','LINK','META','SVG','MATH']);
               const styles = ['background-color','color','font-family','font-size','font-weight','font-style','text-decoration',
-                'text-align','vertical-align','white-space','width','height','padding','padding-top','padding-right',
+                'text-align','vertical-align','white-space','line-height','width','height','padding','padding-top','padding-right',
                 'padding-bottom','padding-left','border','border-top','border-right','border-bottom','border-left',
                 'border-collapse','border-spacing','margin','margin-top','margin-bottom'];
               const rules = [];
@@ -1449,7 +1724,8 @@ internal static class TableEditorPage
 
             const examNavigation = document.getElementById('exam-navigation');
             const examNumber = document.getElementById('exam-number');
-            const saveExamCopy = document.getElementById('save-exam-copy');
+            const saveExam = document.getElementById('save-exam');
+            const saveExamAs = document.getElementById('save-exam-as');
             const printExam = document.getElementById('print-exam');
             let examBaseline = [];
             let examChanged = false;
@@ -1651,16 +1927,11 @@ internal static class TableEditorPage
             const paneInputs = 'button, input, select, textarea, summary';
 
             window.setPaneState = (index, state) => {
-              const detached = state === 'floating';
               const pane = dockablePanes[index];
-              const toggle = pane.querySelector('.pane-toggle');
-              const title = pane.querySelector('h2')?.textContent ?? pane.getAttribute('aria-label');
               pane.hidden = state !== 'docked';
               pane.toggleAttribute('data-detached', pane.hidden);
               pane.dataset.paneState = state;
               if (index === 4) formattingDetaching = false;
-              toggle.textContent = detached ? 'Dock' : 'Undock';
-              toggle.setAttribute('aria-label', (detached ? 'Dock ' : 'Undock ') + title);
               refreshDockLayout();
               refreshFormattingControls();
             };
@@ -1677,9 +1948,6 @@ internal static class TableEditorPage
               window.location.href = paneRoute + 'reset';
             };
             dockablePanes.forEach((pane, index) => {
-              pane.querySelector('.pane-toggle').onclick = () => {
-                window.location.href = paneRoute + 'open/' + index;
-              };
               const header = pane.querySelector('.pane-header, .bar-grip');
               let drag = null;
               header.addEventListener('pointerdown', event => {
@@ -1755,7 +2023,6 @@ internal static class TableEditorPage
               const clone = pane.cloneNode(true);
               clone.hidden = false;
               clone.removeAttribute('data-detached');
-              clone.querySelector('.pane-toggle').hidden = false;
               const originals = pane.querySelectorAll(paneInputs);
               const controls = clone.querySelectorAll(paneInputs);
               const targets = new Map();
@@ -1800,10 +2067,6 @@ internal static class TableEditorPage
             window.handlePaneAction = (index, action, key, value, checked) => {
               const element = paneTargets.get(index)?.get(key);
               if (!element?.isConnected || element.disabled || !dockablePanes[index].hidden) return;
-              if (element.classList.contains('pane-toggle')) {
-                window.location.href = 'https://certexam.invalid/pane/close/' + index;
-                return;
-              }
               if (action === 'context' && index === 0 && element.matches(contextSelector)) {
                 const [x, y] = value.split(',').map(Number);
                 openExplorerMenu(element, x, y);
@@ -1811,6 +2074,8 @@ internal static class TableEditorPage
                 closeExplorerMenu();
               } else if (action === 'click') {
                 element.click();
+              } else if (action === 'change' && element === sizeField) {
+                applyPointSize(value);
               } else if (action === 'find') {
                 element.value = value;
                 element.dispatchEvent(new Event('input', {bubbles: true}));
@@ -1997,6 +2262,7 @@ internal static class TableEditorPage
             function showView(id) {
               if (preview) window.togglePreview();
               activeExamView = id;
+              views.hidden = workspaceMode !== 'exam' || id === 'question-view';
               questionTabs.hidden = id !== 'question-view';
               caseView.hidden = id !== 'case-view';
               if (id !== 'question-view' && id !== 'case-view') examRoot.setAttribute('aria-current', 'true');
@@ -2220,7 +2486,6 @@ internal static class TableEditorPage
                 else field.value = workspace.properties[field.dataset.property] ?? '';
               }
               refreshPropertySummary();
-              views.hidden = false;
             }
 
             let catalog = null;
@@ -2392,9 +2657,51 @@ internal static class TableEditorPage
             });
 
             function canReplaceDraft(message = 'Replace the current draft and discard unsaved changes?') {
-              return !(dirty || examChanged || (!answers.hidden && readAnswers() !== answerBaseline) ||
-                examBaseline.some((html, index) => html !== editors[index].innerHTML)) ||
-                window.confirm(message);
+              return !hasUnsavedChanges() || window.confirm(message);
+            }
+
+            function hasUnsavedChanges() {
+              return dirty || (workspaceMode === 'exam' && (examChanged ||
+                (!answers.hidden && readAnswers() !== answerBaseline) ||
+                examBaseline.some((html, index) => html !== editors[index].innerHTML)));
+            }
+
+            const closeDraftDialog = document.getElementById('close-draft-dialog');
+            const closeRoute = 'https://certexam.invalid/draft-close/';
+            window.requestDraftClose = () => {
+              if (!hasUnsavedChanges()) {
+                window.location.href = closeRoute + 'approve';
+                return;
+              }
+              closeDraftDialog.returnValue = '';
+              closeDraftDialog.showModal();
+            };
+            closeDraftDialog.addEventListener('close', () => {
+              if (closeDraftDialog.returnValue === 'save') {
+                if (workspaceMode === 'exam') {
+                  if (!sendExamAction('save-before-close')) window.location.href = closeRoute + 'cancel';
+                } else window.location.href = closeRoute + 'save-html';
+              } else {
+                window.location.href = closeRoute + (closeDraftDialog.returnValue === 'discard' ? 'approve' : 'cancel');
+              }
+            });
+
+            let publishedTitle = null;
+            let titleUpdatePending = false;
+            function scheduleDraftTitle() {
+              if (titleUpdatePending) return;
+              titleUpdatePending = true;
+              setTimeout(() => {
+                titleUpdatePending = false;
+                const examTitle = document.querySelector('[data-property="Title"]')?.value.trim() ||
+                  document.getElementById('exam-title').textContent || 'Untitled Exam';
+                const title = workspaceMode === 'exam'
+                  ? examTitle + (hasUnsavedChanges() ? '*' : '') + ' \u2014 CertExam Studio'
+                  : 'CertExam Studio';
+                if (title === publishedTitle) return;
+                publishedTitle = title;
+                window.location.href = 'https://certexam.invalid/draft-title/' + encodeURIComponent(title);
+              }, 75);
             }
 
             let autosaveTimer = 0;
@@ -2409,8 +2716,7 @@ internal static class TableEditorPage
               autosaveConfig = {enabled, minutes};
               if (enabled) autosaveTimer = window.setInterval(() => {
                 if (workspaceMode === 'exam' && !document.querySelector('dialog[open]') &&
-                    (dirty || examChanged || (!answers.hidden && readAnswers() !== answerBaseline) ||
-                     examBaseline.some((html, index) => html !== editors[index].innerHTML)))
+                    hasUnsavedChanges())
                   sendExamAction('autosave');
               }, minutes * 60000);
             }
@@ -2462,6 +2768,16 @@ internal static class TableEditorPage
               const changedAnswers = draftAnswers !== answerBaseline;
               examNavigation.dataset.examAnswers = changedAnswers ? draftAnswers : '';
               examNavigation.dataset.practiceSet = setId ?? '';
+              examNavigation.dataset.hotspotDraft = selectedQuestion?.hotspotChanged ? JSON.stringify({
+                MultipleTargets: selectedQuestion.hotspot.MultipleTargets, Regions: selectedQuestion.hotspot.Regions,
+                Background: selectedQuestion.hotspotBackgroundChanged ? selectedQuestion.hotspot.Background : undefined,
+                Width: selectedQuestion.hotspot.Width, Height: selectedQuestion.hotspot.Height
+              }) : '';
+              const placement = selectedQuestion?.selectPlace;
+              examNavigation.dataset.placementDraft = selectedQuestion?.placementChanged ? JSON.stringify({
+                Objects: placement.Objects, Width: placement.Width, Height: placement.Height,
+                Background: selectedQuestion.placementBackgroundChanged ? placement.Background : undefined
+              }) : '';
               examChanged ||= changedAnswers;
               examNavigation.dataset.examCatalog = catalog ? JSON.stringify(catalog) : '';
               const study = studies.get(activeCaseId);
@@ -2472,26 +2788,27 @@ internal static class TableEditorPage
                 [field.dataset.property, field.type === 'checkbox' ? field.checked : field.value])));
               if (path === 'autosave') {
                 const current = JSON.stringify([examNavigation.dataset.questionNumber, ...editors.map(field => field.innerHTML),
-                  draftAnswers, examNavigation.dataset.examProperties, examNavigation.dataset.examCatalog, examNavigation.dataset.caseDraft]);
+                  draftAnswers, examNavigation.dataset.examProperties, examNavigation.dataset.examCatalog,
+                  examNavigation.dataset.caseDraft, examNavigation.dataset.hotspotDraft, examNavigation.dataset.placementDraft]);
                 if (current === recoveryState || pendingRecoveryState !== null) return;
                 pendingRecoveryState = current;
               }
               window.location.href = 'https://certexam.invalid/' + path;
+              return true;
             }
 
             document.getElementById('open-exam').onclick = () => {
               if (canReplaceDraft()) window.location.href = 'https://certexam.invalid/open-exam';
             };
             const closeExamButton = document.getElementById('close-exam');
-            closeExamButton.onclick = () => {
-              if (canReplaceDraft('Close this exam and discard unsaved changes?'))
-                window.location.href = 'https://certexam.invalid/close-exam';
-            };
-            document.getElementById('exit-application').onclick = () => {
-              if (canReplaceDraft('Exit Designer and discard unsaved changes?'))
-                window.location.href = 'https://certexam.invalid/exit';
-            };
-            saveExamCopy.onclick = () => sendExamAction('save-exam-copy');
+            closeExamButton.onclick = () => window.location.href = 'https://certexam.invalid/close-exam';
+            document.getElementById('exit-application').onclick = () =>
+              window.location.href = 'https://certexam.invalid/exit';
+            const importPbqs = document.getElementById('import-pbqs');
+            importPbqs.onclick = () => sendExamAction('import-pbqs');
+            window.showImportResult = message => { status.textContent = message; };
+            saveExam.onclick = () => sendExamAction('save-exam');
+            saveExamAs.onclick = () => sendExamAction('save-exam-as');
             const printDialog = document.getElementById('print-options-dialog');
             const printForm = document.getElementById('print-options-form');
             const printSources = document.getElementById('print-sources');
@@ -2527,7 +2844,7 @@ internal static class TableEditorPage
             });
             const fileShortcuts = {
               KeyN: 'new-exam', KeyO: 'open-exam', KeyW: 'close-exam', KeyP: 'print-exam',
-              'Shift+KeyS': 'save-exam-copy', 'Shift+KeyL': 'reset-pane-layout'
+              KeyS: 'save-exam', 'Shift+KeyS': 'save-exam-as', 'Shift+KeyL': 'reset-pane-layout'
             };
             window.runFileShortcut = key => {
               const command = document.getElementById(fileShortcuts[key]);
@@ -2561,10 +2878,12 @@ internal static class TableEditorPage
                 list.append(entry);
               }
             };
+            let questionNumbersInBranch = [];
             examNavigation.addEventListener('submit', event => {
               event.preventDefault();
-              if (examNumber.validity.valid && examNumber.value !== examNavigation.dataset.questionNumber)
-                sendExamAction('exam-question/' + examNumber.value);
+              const target = questionNumbersInBranch[examNumber.valueAsNumber - 1];
+              if (examNumber.validity.valid && target && target !== Number(examNavigation.dataset.questionNumber))
+                sendExamAction('exam-question/' + target);
             });
 
             function showWorkspace(mode, count, number) {
@@ -2573,8 +2892,8 @@ internal static class TableEditorPage
               examRootRow.hidden = mode !== 'exam';
               document.getElementById('welcome').hidden = mode !== 'welcome';
               document.getElementById('save').disabled = mode !== 'html';
-              saveExamCopy.disabled = addQuestion.disabled = addPracticeSet.disabled = addCase.disabled = mode !== 'exam';
-              closeExamButton.disabled = mode !== 'exam';
+              saveExam.disabled = saveExamAs.disabled = addQuestion.disabled = addPracticeSet.disabled = addCase.disabled = mode !== 'exam';
+              importPbqs.disabled = closeExamButton.disabled = mode !== 'exam';
               previewButton.disabled = mode === 'welcome' || (mode === 'exam' && number === 0);
               printExam.disabled = mode !== 'exam' || count === 0;
               search.disabled = document.getElementById('find-next').disabled = count === 0;
@@ -2610,7 +2929,7 @@ internal static class TableEditorPage
               if (event.key === 'Enter') document.getElementById('find-next').click();
             });
 
-            window.showExamQuestion = ({title, number, count, html, newExam, workspace, choices, caseStudy, answerType, addedSetId, addedSetTitle, canPaste, selectedCaseStudy}) => {
+            window.showExamQuestion = ({title, number, count, html, newExam, created, workspace, choices, hotspot, selectPlace, caseStudy, answerType, addedSetId, addedSetTitle, canPaste, selectedCaseStudy}) => {
               showWorkspace('exam', count, number);
               if (newExam) setExamExpanded(true);
               if (workspace) {
@@ -2623,7 +2942,9 @@ internal static class TableEditorPage
                 for (const group of tree.children)
                   if (group.dataset.set === addedSetId) group.open = true;
               }
-              selectedQuestion = number ? {number, caseStudy, answerType} : null;
+              selectedQuestion = number ? {number, caseStudy, answerType, hotspot, selectPlace} : null;
+              editHotspot.hidden = !selectedQuestion?.hotspot;
+              editPlacement.hidden = !selectedQuestion?.selectPlace;
               canPasteQuestion = !!canPaste;
               refreshOrganizeActions();
               showView(number ? 'question-view' : 'exam-properties');
@@ -2633,16 +2954,20 @@ internal static class TableEditorPage
                   if (!search.value) item.parentElement.open = true;
                 } else item.removeAttribute('aria-current');
               }
-              if (newExam) examChanged = count === 0;
+              if (newExam) examChanged = !!created;
               else if (workspace) examChanged = true;
               window.openDocument(html);
               examBaseline = editors.map(field => field.innerHTML);
               for (const field of editors) delete field.dataset.examChanged;
               examNavigation.dataset.questionNumber = number;
               document.getElementById('exam-title').textContent = title;
-              document.getElementById('exam-count').textContent = 'of ' + count;
-              examNumber.max = count;
-              examNumber.value = number;
+              const currentRow = tree.querySelector('.tree-question[aria-current]');
+              questionNumbersInBranch = currentRow
+                ? [...currentRow.parentElement.querySelectorAll('.tree-question')].map(row => Number(row.dataset.number))
+                : [];
+              document.getElementById('exam-count').textContent = 'of ' + questionNumbersInBranch.length;
+              examNumber.max = questionNumbersInBranch.length;
+              examNumber.value = questionNumbersInBranch.indexOf(number) + 1;
               examNavigation.hidden = number === 0;
 
               views.querySelector('[data-view="question-view"]').disabled = number === 0;
@@ -2652,12 +2977,13 @@ internal static class TableEditorPage
               status.textContent = addedSetTitle ? addedSetTitle + ' added. Save an exam copy to keep it.' : 'Ready';
             };
 
-            window.examCopySaved = () => {
+            window.examSaved = closeAfterSave => {
               examChanged = false;
               dirty = false;
               examBaseline = editors.map(field => field.innerHTML);
               if (!answers.hidden) answerBaseline = readAnswers();
-              status.textContent = 'Exam copy saved.';
+              status.textContent = 'Exam saved.';
+              if (closeAfterSave) setTimeout(() => { window.location.href = closeRoute + 'approve'; }, 150);
             };
 
             window.closeExam = () => {
@@ -2688,6 +3014,7 @@ internal static class TableEditorPage
               activeCaseId = null;
               search.value = '';
               showWorkspace('html', 0, 0);
+              editHotspot.hidden = editPlacement.hidden = true;
               selectedQuestion = null;
               canPasteQuestion = false;
               refreshOrganizeActions();
@@ -2703,6 +3030,787 @@ internal static class TableEditorPage
             const authoringView = document.getElementById('question-authoring');
             studentView.addEventListener('click', openPreviewLink);
 
+            function answerAreaImage(hotspot) {
+              const background = typeof hotspot.Background === 'string' ? hotspot.Background : '';
+              const mime = background.startsWith('iVBORw0KGgo') ? 'png'
+                : background.startsWith('/9j/') ? 'jpeg'
+                : background.startsWith('R0lGOD') ? 'gif'
+                : background.startsWith('Qk') ? 'bmp' : null;
+              if (!mime) return null;
+              const image = document.createElement('img');
+              image.alt = 'Hotspot answer area';
+              image.src = 'data:image/' + mime + ';base64,' + background;
+              return image;
+            }
+
+            const editHotspot = document.getElementById('edit-hotspot');
+            const editPlacement = document.getElementById('edit-select-place');
+            const placementTool = document.getElementById('placement-tool');
+            const hotspotDialog = document.getElementById('hotspot-dialog');
+            const hotspotBoard = document.getElementById('hotspot-editor-board');
+            const hotspotList = document.getElementById('hotspot-region-list');
+            const hotspotError = document.getElementById('hotspot-editor-error');
+            const hotspotMultiple = document.getElementById('hotspot-multiple');
+            const hotspotBackground = document.getElementById('hotspot-background');
+            const hotspotApply = document.querySelector('#hotspot-form button[type=submit]');
+            let hotspotDraft, hotspotDrag, editingPlacement;
+            let selectedRegion, designTool, zoom, undo, redo;
+            const placementControl = name => document.getElementById('placement-' + name);
+            const scroller = document.getElementById('answer-area-scroller');
+
+            function checkpoint() {
+              if (!editingPlacement) return;
+              // Keep the background by reference so region edits do not duplicate the image.
+              undo.push({...hotspotDraft, Objects:structuredClone(hotspotDraft.Objects)});
+              if (undo.length > 20) undo.shift();
+              redo.length = 0;
+            }
+
+            function restorePlacement(from, to) {
+              if (!from.length) return;
+              to.push(hotspotDraft);
+              hotspotDraft = from.pop();
+              renderHotspotEditor();
+            }
+
+            function setSolutionTab(solution) {
+              if (solution && placementTool.value !== 'assign') designTool = placementTool.value;
+              placementTool.value = solution ? 'assign' : designTool;
+              placementControl('design').setAttribute('aria-selected', String(!solution));
+              placementControl('solution').setAttribute('aria-selected', String(solution));
+              placementControl('size').hidden = placementControl('kind').hidden = hotspotBackground.closest('label').hidden = solution;
+              document.getElementById('answer-area-instructions').textContent = solution
+                ? 'Drag reusable sources to their correct targets.'
+                : 'Draw source and target rectangles, or select a region to move or resize it.';
+              renderHotspotEditor();
+            }
+
+            placementControl('design').onclick = () => setSolutionTab(false);
+            placementControl('solution').onclick = () => setSolutionTab(true);
+            placementControl('undo').onclick = () => restorePlacement(undo, redo);
+            placementControl('redo').onclick = () => restorePlacement(redo, undo);
+            placementControl('in').onclick = () => { zoom = Math.min(8, placementScale() * 1.25); sizePlacement(); };
+            placementControl('out').onclick = () => { zoom = Math.max(.1, placementScale() / 1.25); sizePlacement(); };
+            placementControl('actual').onclick = () => { zoom = 1; sizePlacement(); };
+            placementControl('resize').onclick = () => {
+              const width = placementControl('width').valueAsNumber;
+              const height = placementControl('height').valueAsNumber;
+              if (!Number.isFinite(width) || !Number.isFinite(height) || width < 3 || height < 3) return;
+              resizePlacementCanvas(width, height);
+            };
+            function resizePlacementCanvas(width, height) {
+              if (width === hotspotDraft.Width && height === hotspotDraft.Height) { sizePlacement(); return; }
+              checkpoint();
+              const xScale = width / hotspotDraft.Width;
+              const yScale = height / hotspotDraft.Height;
+              for (const region of areaObjects()) {
+                region.X *= xScale; region.Width *= xScale;
+                region.Y *= yScale; region.Height *= yScale;
+              }
+              hotspotDraft.Width = width;
+              hotspotDraft.Height = height;
+              renderHotspotEditor();
+            }
+            placementControl('fit').onclick = () => { zoom = null; sizePlacement(); };
+            const designerCandidate = document.getElementById('designer-candidate');
+            const designerCandidateView = document.getElementById('designer-candidate-content').attachShadow({mode:'open'});
+            placementControl('preview').onclick = () => {
+              const template = document.getElementById('student-question-template');
+              designerCandidateView.replaceChildren(template.content.querySelector('style').cloneNode(true));
+              const fieldset = document.createElement('fieldset');
+              fieldset.append(document.createElement('legend'));
+              designerCandidateView.append(fieldset);
+              renderSelectPlace(fieldset, hotspotDraft);
+              designerCandidate.showModal();
+            };
+            designerCandidate.onclose = () => designerCandidateView.replaceChildren();
+            function placementScale() {
+              return zoom ?? Math.max(.05, Math.min(1, (scroller.clientWidth - 16) / hotspotDraft.Width,
+                (scroller.clientHeight - 16) / hotspotDraft.Height));
+            }
+            function sizePlacement() {
+              const scale = editingPlacement ? placementScale() : 1;
+              hotspotBoard.style.width = hotspotDraft.Width * scale + 'px';
+              hotspotBoard.style.maxWidth = editingPlacement ? 'none' : '';
+              hotspotBoard.style.aspectRatio = hotspotDraft.Width + ' / ' + hotspotDraft.Height;
+              if (editingPlacement) placementControl('scale').textContent =
+                Math.round(scale * 100) + '% | ' + hotspotDraft.Width + ' x ' + hotspotDraft.Height;
+            }
+            new ResizeObserver(() => {
+              if (editingPlacement && hotspotDialog.open && zoom === null && !hotspotDrag) sizePlacement();
+            }).observe(scroller);
+
+            function removeRegion(region) {
+              checkpoint();
+              areaObjects().splice(areaObjects().indexOf(region), 1);
+              if (editingPlacement && !region.IsTarget)
+                for (const target of areaObjects()) if (target.CorrectSourceId === region.Id) target.CorrectSourceId = null;
+              if (selectedRegion === region.Id) selectedRegion = null;
+              renderHotspotEditor();
+            }
+            placementControl('delete').onclick = () => {
+              const region = areaObjects().find(item => item.Id === selectedRegion);
+              if (region) removeRegion(region);
+            };
+            const areaObjects = () => editingPlacement ? hotspotDraft.Objects : hotspotDraft.Regions;
+
+            hotspotBackground.onchange = async () => {
+              const file = hotspotBackground.files[0];
+              if (!file) return;
+              const draft = hotspotDraft;
+              hotspotError.hidden = true;
+              hotspotApply.disabled = hotspotBackground.disabled = true;
+              try {
+                if (file.size > 4 * 1024 * 1024) throw Error('Choose an image of 4 MB or less.');
+                const reader = new FileReader();
+                const encoded = await new Promise((resolve, reject) => {
+                  reader.onload = () => resolve(reader.result.split(',')[1]);
+                  reader.onerror = () => reject(Error('The image could not be read.'));
+                  reader.readAsDataURL(file);
+                });
+                const image = answerAreaImage({Background: encoded});
+                if (!image) throw Error('Choose a PNG, JPEG, GIF, or BMP image.');
+                await image.decode();
+                if (draft !== hotspotDraft || !hotspotDialog.open) return;
+                checkpoint();
+                draft.Background = encoded;
+                if (!areaObjects().length) {
+                  draft.Width = image.naturalWidth;
+                  draft.Height = image.naturalHeight;
+                }
+                renderHotspotEditor();
+              } catch (error) {
+                if (draft === hotspotDraft && hotspotDialog.open) {
+                  hotspotError.textContent = error.message || 'The image could not be loaded.';
+                  hotspotError.hidden = false;
+                }
+              } finally {
+                if (draft === hotspotDraft) {
+                  hotspotBackground.value = '';
+                  hotspotApply.disabled = hotspotBackground.disabled = false;
+                }
+              }
+            };
+
+            function positionHotspotRect(element, region, width, height) {
+              element.style.left = region.X / width * 100 + '%';
+              element.style.top = region.Y / height * 100 + '%';
+              element.style.width = region.Width / width * 100 + '%';
+              element.style.height = region.Height / height * 100 + '%';
+            }
+
+            function renderHotspotEditor() {
+              hotspotBoard.replaceChildren();
+              hotspotList.replaceChildren();
+              sizePlacement();
+              if (editingPlacement) {
+                placementControl('width').value = hotspotDraft.Width;
+                placementControl('height').value = hotspotDraft.Height;
+                placementControl('undo').disabled = !undo.length;
+                placementControl('redo').disabled = !redo.length;
+                placementControl('delete').disabled = placementTool.value === 'assign' ||
+                  !areaObjects().some(item => item.Id === selectedRegion);
+              }
+              const image = answerAreaImage(hotspotDraft);
+              if (image) hotspotBoard.append(image);
+              if (editingPlacement && placementTool.value === 'image') {
+                const frame = document.createElement('div');
+                frame.id = 'placement-image-frame';
+                if (image) {
+                  for (const edge of ['nw','ne','sw','se']) {
+                    const dot = document.createElement('span');
+                    dot.className = 'resize-dot';
+                    dot.style.left = edge.includes('w') ? '0%' : '100%';
+                    dot.style.top = edge.includes('n') ? '0%' : '100%';
+                    dot.style.cursor = edge + '-resize';
+                    dot.onpointerdown = event => {
+                      if (event.button !== 0 || hotspotDrag) return;
+                      event.stopPropagation();
+                      hotspotDrag = {id:event.pointerId, imageEdge:edge, x:event.clientX, y:event.clientY,
+                        originalWidth:hotspotBoard.offsetWidth, originalHeight:hotspotBoard.offsetHeight};
+                      hotspotBoard.setPointerCapture(event.pointerId);
+                    };
+                    frame.append(dot);
+                  }
+                }
+                hotspotBoard.append(frame);
+                hotspotList.hidden = true;
+                return;
+              }
+              hotspotList.hidden = false;
+              const assigning = editingPlacement && placementTool.value === 'assign';
+              const transferType = 'application/x-certexam-author-source';
+              areaObjects().forEach((region, index) => {
+                const rect = document.createElement('div');
+                rect.className = 'hotspot-editor-region';
+                rect.textContent = editingPlacement ? (region.IsTarget ? 'T' : 'S') + (index + 1) : index + 1;
+                if (editingPlacement) rect.style.borderColor = region.IsTarget ? '#bc3547' : '#3266b4';
+                if (editingPlacement && placementTool.value === 'move') {
+                  rect.style.pointerEvents = 'auto';
+                  rect.style.cursor = 'move';
+                  if (selectedRegion === region.Id) {
+                    rect.dataset.active = '';
+                    for (const edge of ['nw','n','ne','w','e','sw','s','se']) {
+                      const dot = document.createElement('span');
+                      dot.className = 'resize-dot';
+                      dot.dataset.edge = edge;
+                      dot.style.left = edge.includes('w') ? '0%' : edge.includes('e') ? '100%' : '50%';
+                      dot.style.top = edge.includes('n') ? '0%' : edge.includes('s') ? '100%' : '50%';
+                      dot.style.cursor = edge + '-resize';
+                      rect.append(dot);
+                    }
+                  }
+                  rect.onpointerdown = event => {
+                    if (event.button !== 0 || hotspotDrag) return;
+                    event.stopPropagation();
+                    selectedRegion = region.Id;
+                    hotspotDrag = {id:event.pointerId, start:hotspotPoint(event), rect, region,
+                      original:{...region}, edge:event.target.dataset.edge};
+                    hotspotBoard.setPointerCapture(event.pointerId);
+                  };
+                }
+                rect.setAttribute('aria-hidden', 'true');
+                rect.toggleAttribute('data-correct', region.IsCorrect === true);
+                positionHotspotRect(rect, region, hotspotDraft.Width, hotspotDraft.Height);
+                if (assigning) {
+                  rect.style.pointerEvents = 'auto';
+                  rect.style.cursor = region.IsTarget ? 'copy' : 'grab';
+                  rect.title = region.Label || rect.textContent;
+                  if (region.IsTarget) {
+                    const mapped = areaObjects().find(item => !item.IsTarget && item.Id === region.CorrectSourceId);
+                    if (mapped && image) {
+                      rect.title += ': ' + (mapped.Label || 'Source');
+                      const crop = document.createElement('span');
+                      crop.className = 'editor-crop';
+                      const fragment = image.cloneNode();
+                      fragment.alt = '';
+                      fragment.style.width = hotspotDraft.Width / mapped.Width * 100 + '%';
+                      fragment.style.height = hotspotDraft.Height / mapped.Height * 100 + '%';
+                      fragment.style.left = -mapped.X / mapped.Width * 100 + '%';
+                      fragment.style.top = -mapped.Y / mapped.Height * 100 + '%';
+                      crop.append(fragment);
+                      rect.append(crop);
+                    }
+                    rect.ondragover = event => {
+                      if (!event.dataTransfer.types.includes(transferType)) return;
+                      event.preventDefault();
+                      event.dataTransfer.dropEffect = 'copy';
+                    };
+                    rect.ondrop = event => {
+                      event.preventDefault();
+                      const id = event.dataTransfer.getData(transferType);
+                      if (!areaObjects().some(item => !item.IsTarget && item.Id === id)) return;
+                      checkpoint();
+                      region.CorrectSourceId = id;
+                      hotspotError.hidden = true;
+                      renderHotspotEditor();
+                    };
+                  } else {
+                    rect.draggable = true;
+                    rect.ondragstart = event => {
+                      event.dataTransfer.setData(transferType, region.Id);
+                      event.dataTransfer.effectAllowed = 'copy';
+                    };
+                  }
+                }
+                hotspotBoard.append(rect);
+
+                const row = document.createElement('li');
+                const nameLabel = document.createElement('label');
+                const name = document.createElement('input');
+                name.value = region.Label ?? '';
+                name.setAttribute('aria-label', 'Region ' + (index + 1) + ' label');
+                name.onchange = () => {
+                  if (name.value === region.Label) return;
+                  checkpoint();
+                  if (editingPlacement) {
+                    placementControl('undo').disabled = !undo.length;
+                    placementControl('redo').disabled = !redo.length;
+                  }
+                  region.Label = name.value;
+                  if (editingPlacement && !region.IsTarget) {
+                    for (const option of hotspotList.querySelectorAll('option'))
+                      if (option.value === region.Id) option.textContent = name.value || 'Source';
+                  }
+                };
+                nameLabel.append('Label', name);
+                const correctLabel = document.createElement('label');
+                const correct = document.createElement('input');
+                correct.type = 'checkbox';
+                correct.checked = region.IsCorrect === true;
+                correct.setAttribute('aria-label', 'Region ' + (index + 1) + ' correct');
+                correct.onchange = () => {
+                  region.IsCorrect = correct.checked;
+                  rect.toggleAttribute('data-correct', correct.checked);
+                  hotspotError.hidden = true;
+                };
+                correctLabel.append(correct, 'Correct');
+                const remove = document.createElement('button');
+                remove.type = 'button';
+                remove.textContent = 'Remove';
+                remove.setAttribute('aria-label', 'Remove region ' + (index + 1));
+                remove.onclick = () => removeRegion(region);
+                if (editingPlacement && !assigning) {
+                  const locate = document.createElement('button');
+                  locate.type = 'button';
+                  locate.textContent = region.IsTarget ? 'Target' : 'Source';
+                  locate.setAttribute('aria-pressed', String(region.Id === selectedRegion));
+                  locate.onclick = () => {
+                    selectedRegion = region.Id;
+                    placementTool.value = 'move';
+                    renderHotspotEditor();
+                  };
+                  row.append(locate);
+                }
+                row.append(nameLabel);
+                if (!editingPlacement) row.append(correctLabel);
+                else if (region.IsTarget) {
+                  const mapping = document.createElement('label');
+                  const source = document.createElement('select');
+                  source.add(new Option('Choose a source', ''));
+                  for (const item of areaObjects().filter(item => !item.IsTarget))
+                    source.add(new Option(item.Label || 'Source', item.Id));
+                  source.value = region.CorrectSourceId || '';
+                  source.onchange = () => { checkpoint(); region.CorrectSourceId = source.value || null; hotspotError.hidden = true; renderHotspotEditor(); };
+                  mapping.append('Correct source', source);
+                  row.append(mapping);
+                }
+                if (!assigning) row.append(remove);
+                hotspotList.append(row);
+              });
+            }
+
+            function openAnswerAreaEditor(placement) {
+              editingPlacement = placement;
+              hotspotDraft = JSON.parse(JSON.stringify(placement ? selectedQuestion.selectPlace : selectedQuestion.hotspot));
+              hotspotDraft.Width ||= 900;
+              hotspotDraft.Height ||= 550;
+              if (placement) hotspotDraft.Objects ||= [];
+              else hotspotDraft.Regions ||= [];
+              document.getElementById('hotspot-editor-heading').textContent = placement ? 'Edit Select and Place' : 'Edit Hotspot';
+              document.getElementById('answer-area-instructions').textContent = placement
+                ? 'Draw source and target rectangles, then choose the correct source for each target.'
+                : 'Drag a rectangle over each selectable area. Mark the correct regions below.';
+              hotspotDialog.toggleAttribute('data-placement', placement);
+              placementControl('tabs').hidden = placementControl('tools').hidden = !placement;
+              placementControl('size').hidden = placementControl('kind').hidden = !placement;
+              hotspotBackground.closest('label').hidden = false;
+              designTool = 'move';
+              placementTool.value = placement ? designTool : 'source';
+              selectedRegion = zoom = null;
+              undo = []; redo = [];
+              placementControl('design').setAttribute('aria-selected', 'true');
+              placementControl('solution').setAttribute('aria-selected', 'false');
+              hotspotApply.textContent = placement ? 'Save PBQ' : 'Apply';
+              hotspotMultiple.closest('label').hidden = placement;
+              hotspotMultiple.checked = hotspotDraft.MultipleTargets === true;
+              hotspotMultiple.onchange = () => { hotspotError.hidden = true; };
+              hotspotApply.disabled = hotspotBackground.disabled = false;
+              hotspotBackground.value = '';
+              hotspotError.hidden = true;
+              renderHotspotEditor();
+              hotspotDialog.showModal();
+              sizePlacement();
+            }
+            editHotspot.onclick = () => openAnswerAreaEditor(false);
+            editPlacement.onclick = () => openAnswerAreaEditor(true);
+            placementTool.onchange = renderHotspotEditor;
+
+            function hotspotPoint(event) {
+              const bounds = hotspotBoard.getBoundingClientRect();
+              const x = Math.max(0, Math.min(1, (event.clientX - bounds.left) / bounds.width)) * hotspotDraft.Width;
+              const y = Math.max(0, Math.min(1, (event.clientY - bounds.top) / bounds.height)) * hotspotDraft.Height;
+              return {x, y};
+            }
+
+            function dragHotspotRect(event) {
+              const point = hotspotPoint(event);
+              const start = hotspotDrag.start;
+              return {X: Math.min(start.x, point.x), Y: Math.min(start.y, point.y),
+                Width: Math.abs(point.x - start.x), Height: Math.abs(point.y - start.y)};
+            }
+
+            hotspotBoard.onpointerdown = event => {
+              if (event.button !== 0 || hotspotDrag || !hotspotDraft.Background || hotspotApply.disabled ||
+                  (editingPlacement && ['assign','move','image'].includes(placementTool.value))) return;
+              const rect = document.createElement('div');
+              rect.className = 'hotspot-editor-region';
+              hotspotBoard.append(rect);
+              hotspotDrag = {id: event.pointerId, start: hotspotPoint(event), rect};
+              hotspotBoard.setPointerCapture(event.pointerId);
+            };
+            hotspotBoard.onpointermove = event => {
+              if (hotspotDrag?.id !== event.pointerId) return;
+              if (hotspotDrag.imageEdge) {
+                const {imageEdge, x, y, originalWidth, originalHeight} = hotspotDrag;
+                const dx = (event.clientX - x) * (imageEdge.includes('w') ? -1 : 1);
+                const dy = (event.clientY - y) * (imageEdge.includes('n') ? -1 : 1);
+                const scale = 1 + (dx * originalWidth + dy * originalHeight) /
+                  (originalWidth ** 2 + originalHeight ** 2);
+                hotspotDrag.scale = Math.max(3 / Math.min(hotspotDraft.Width, hotspotDraft.Height), scale);
+                hotspotBoard.style.width = originalWidth * hotspotDrag.scale + 'px';
+                return;
+              }
+              let rect = dragHotspotRect(event);
+              if (hotspotDrag.region) {
+                const {original, edge, start} = hotspotDrag;
+                const point = hotspotPoint(event);
+                const dx = point.x - start.x, dy = point.y - start.y;
+                const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+                rect = {...original};
+                if (!edge) {
+                  rect.X = clamp(original.X + dx, 0, hotspotDraft.Width - original.Width);
+                  rect.Y = clamp(original.Y + dy, 0, hotspotDraft.Height - original.Height);
+                } else {
+                  const right = original.X + original.Width, bottom = original.Y + original.Height;
+                  if (edge.includes('w')) { rect.X = clamp(original.X + dx, 0, right - 3); rect.Width = right - rect.X; }
+                  if (edge.includes('e')) rect.Width = clamp(original.Width + dx, 3, hotspotDraft.Width - original.X);
+                  if (edge.includes('n')) { rect.Y = clamp(original.Y + dy, 0, bottom - 3); rect.Height = bottom - rect.Y; }
+                  if (edge.includes('s')) rect.Height = clamp(original.Height + dy, 3, hotspotDraft.Height - original.Y);
+                }
+                hotspotDrag.next = rect;
+              }
+              positionHotspotRect(hotspotDrag.rect, rect, hotspotDraft.Width, hotspotDraft.Height);
+            };
+            hotspotBoard.onpointerup = event => {
+              if (hotspotDrag?.id !== event.pointerId) return;
+              if (hotspotDrag.imageEdge) {
+                hotspotBoard.onpointermove(event);
+                const scale = hotspotDrag.scale;
+                hotspotDrag = null;
+                resizePlacementCanvas(hotspotDraft.Width * scale, hotspotDraft.Height * scale);
+                return;
+              }
+              if (hotspotDrag.region) {
+                hotspotBoard.onpointermove(event);
+                const {region, next} = hotspotDrag;
+                hotspotDrag = null;
+                if (['X','Y','Width','Height'].some(key => region[key] !== next[key])) {
+                  checkpoint();
+                  Object.assign(region, next);
+                }
+                renderHotspotEditor();
+                return;
+              }
+              const region = dragHotspotRect(event);
+              hotspotDrag.rect.remove();
+              hotspotDrag = null;
+              if (region.Width < 3 || region.Height < 3) return;
+              const bytes = crypto.getRandomValues(new Uint8Array(16));
+              region.Id = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+              if (editingPlacement) {
+                region.IsTarget = placementTool.value === 'target';
+                region.Label = (region.IsTarget ? 'Target ' : 'Source ') + (areaObjects().length + 1);
+                region.CorrectSourceId = null;
+              } else {
+                region.Label = 'Area ' + (areaObjects().length + 1);
+                region.IsCorrect = false;
+              }
+              checkpoint();
+              areaObjects().push(region);
+              hotspotError.hidden = true;
+              renderHotspotEditor();
+            };
+            hotspotBoard.onlostpointercapture = () => {
+              const drag = hotspotDrag;
+              hotspotDrag = null;
+              if (drag?.region || drag?.imageEdge) renderHotspotEditor();
+              else drag?.rect.remove();
+            };
+            document.getElementById('cancel-hotspot').onclick = () => hotspotDialog.close();
+            document.getElementById('hotspot-form').onsubmit = event => {
+              event.preventDefault();
+              if (hotspotApply.disabled) return;
+              if (editingPlacement) {
+                const targets = areaObjects().filter(item => item.IsTarget);
+                const sources = new Set(areaObjects().filter(item => !item.IsTarget).map(item => item.Id));
+                if (!targets.length || targets.some(target => !sources.has(target.CorrectSourceId))) {
+                  hotspotError.textContent = 'Draw sources and targets and choose the correct source for every target.';
+                  hotspotError.hidden = false;
+                  return;
+                }
+                selectedQuestion.placementBackgroundChanged ||= selectedQuestion.selectPlace.Background !== hotspotDraft.Background;
+                selectedQuestion.selectPlace = hotspotDraft;
+                selectedQuestion.placementChanged = examChanged = true;
+                status.textContent = 'Select and Place changes applied.';
+                hotspotDialog.close();
+                return;
+              }
+              const correct = hotspotDraft.Regions.filter(region => region.IsCorrect).length;
+              if (hotspotDraft.Regions.length && (!correct || (!hotspotMultiple.checked && correct > 1))) {
+                hotspotError.textContent = !correct ? 'Mark at least one region correct.' :
+                  'Allow multiple selections or mark only one region correct.';
+                hotspotError.hidden = false;
+                return;
+              }
+              hotspotDraft.MultipleTargets = hotspotMultiple.checked;
+              selectedQuestion.hotspotBackgroundChanged ||= selectedQuestion.hotspot.Background !== hotspotDraft.Background;
+              selectedQuestion.hotspot = hotspotDraft;
+              selectedQuestion.hotspotChanged = true;
+              examChanged = true;
+              status.textContent = 'Hotspot changes applied.';
+              hotspotDialog.close();
+            };
+
+            function renderHotspot(fieldset, hotspot) {
+              const width = Number(hotspot.Width);
+              const height = Number(hotspot.Height);
+              const hasCanvas = width > 0 && height > 0 && Number.isFinite(width) && Number.isFinite(height);
+              const regions = hasCanvas && Array.isArray(hotspot.Regions)
+                ? hotspot.Regions.filter(region => region && [region.X, region.Y, region.Width, region.Height].every(Number.isFinite)
+                    && region.Width > 0 && region.Height > 0 && region.X < width && region.Y < height
+                    && region.X + region.Width > 0 && region.Y + region.Height > 0)
+                : [];
+              fieldset.hidden = false;
+              fieldset.querySelector('legend').textContent = hotspot.MultipleTargets ? 'Select all applicable areas' : 'Select an area';
+              const count = document.createElement('div');
+              count.setAttribute('role', 'status');
+              count.textContent = regions.length ? 'No areas selected' : 'This hotspot has no clickable regions.';
+              fieldset.append(count);
+              if (!hasCanvas) return null;
+
+              const board = document.createElement('div');
+              board.className = 'hotspot-board';
+              board.style.width = width + 'px';
+              board.style.aspectRatio = width + ' / ' + height;
+              const image = answerAreaImage(hotspot);
+              if (image) board.append(image);
+              fieldset.append(board);
+              if (!regions.length) return null;
+
+              const picked = new Set();
+              const buttons = regions.map((region, index) => {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'hotspot-region';
+                button.setAttribute('aria-label', 'Area ' + (index + 1));
+                button.setAttribute('aria-pressed', 'false');
+                const left = Math.max(0, region.X);
+                const top = Math.max(0, region.Y);
+                button.style.left = left / width * 100 + '%';
+                button.style.top = top / height * 100 + '%';
+                button.style.width = (Math.min(width, region.X + region.Width) - left) / width * 100 + '%';
+                button.style.height = (Math.min(height, region.Y + region.Height) - top) / height * 100 + '%';
+                button.onclick = () => {
+                  const wasSelected = picked.has(index);
+                  if (!hotspot.MultipleTargets) picked.clear();
+                  if (wasSelected) picked.delete(index);
+                  else picked.add(index);
+                  buttons.forEach((target, position) => target.setAttribute('aria-pressed', String(picked.has(position))));
+                  count.textContent = picked.size ? picked.size + ' selected' : 'No areas selected';
+                };
+                board.append(button);
+                return button;
+              });
+              return () => {
+                const labels = regions.map((region, i) => region.Label || 'Area ' + (i + 1));
+                buttons.forEach((button, i) => {
+                  button.classList.toggle('correct', regions[i].IsCorrect === true);
+                  button.classList.toggle('incorrect', picked.has(i) && regions[i].IsCorrect !== true);
+                  button.setAttribute('aria-label', labels[i] + (regions[i].IsCorrect ? ', correct' : ''));
+                  button.disabled = true;
+                });
+                return [labels.filter((_, i) => picked.has(i)), labels.filter((_, i) => regions[i].IsCorrect === true)];
+              };
+            }
+
+            function renderSelectPlace(fieldset, data, actions) {
+              fieldset.hidden = false;
+              fieldset.querySelector('legend').textContent = 'Drag each answer to a target';
+              const width = Number(data.Width);
+              const height = Number(data.Height);
+              const image = answerAreaImage(data);
+              const notice = document.createElement('p');
+              notice.setAttribute('role', 'status');
+              fieldset.append(notice);
+              if (!image || !Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
+                notice.textContent = 'This question has no usable answer-area image.';
+                return null;
+              }
+              const board = document.createElement('div');
+              board.className = 'hotspot-board';
+              board.style.width = width + 'px';
+              board.style.aspectRatio = width + ' / ' + height;
+              image.draggable = false;
+              board.append(image);
+              fieldset.append(board);
+              const objects = Array.isArray(data.Objects) ? data.Objects.filter(item => item?.Id &&
+                [item.X, item.Y, item.Width, item.Height].every(Number.isFinite) && item.X >= 0 && item.Y >= 0 &&
+                item.Width > 0 && item.Height > 0 && item.X < width && item.Y < height) : [];
+              const sources = new Map(objects.filter(item => !item.IsTarget).map(item => [item.Id, item]));
+              const targets = objects.filter(item => item.IsTarget);
+              if (!sources.size || !targets.length) {
+                notice.textContent = 'This question needs saved sources and drop targets.';
+                return null;
+              }
+              notice.textContent = 'You can also select a source, then select a target.';
+              const transfers = 'application/x-certexam-select-place';
+              const placements = new Map();
+              const sourceButtons = new Map();
+              let selected = null;
+              const label = (item, fallback) => item.Label || fallback;
+              function select(id) {
+                selected = id;
+                for (const [key, button] of sourceButtons) button.setAttribute('aria-pressed', String(id === key));
+              }
+              function overlay(item, className) {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'hotspot-region ' + className;
+                positionHotspotRect(button, item, width, height);
+                board.append(button);
+                return button;
+              }
+              for (const [id, source] of sources) {
+                const button = overlay(source, 'placement-source');
+                button.title = label(source, 'Source');
+                button.setAttribute('aria-label', button.title);
+                button.setAttribute('aria-pressed', 'false');
+                button.draggable = true;
+                button.onclick = () => select(selected === id ? null : id);
+                button.ondragstart = event => {
+                  event.dataTransfer.setData(transfers, id);
+                  event.dataTransfer.effectAllowed = 'copy';
+                  select(id);
+                };
+                sourceButtons.set(id, button);
+              }
+              const targetButtons = targets.map(target => {
+                const button = overlay(target, 'placement-target');
+                const targetName = label(target, 'Target');
+                function showPlacement(source) {
+                  button.replaceChildren();
+                  button.setAttribute('aria-label', targetName + (source ? ': ' + label(source, 'Source') : ': empty'));
+                  if (!source) return;
+                  const crop = document.createElement('span');
+                  crop.className = 'placement-crop';
+                  const fragment = image.cloneNode();
+                  fragment.alt = '';
+                  fragment.style.width = width / source.Width * 100 + '%';
+                  fragment.style.height = height / source.Height * 100 + '%';
+                  fragment.style.left = -source.X / source.Width * 100 + '%';
+                  fragment.style.top = -source.Y / source.Height * 100 + '%';
+                  crop.append(fragment);
+                  button.append(crop);
+                }
+                function place(id) {
+                  const source = sources.get(id);
+                  if (!source) return;
+                  placements.set(target.Id, id);
+                  showPlacement(source);
+                  select(null);
+                  notice.textContent = label(source, 'Source') + ' placed in ' + targetName + '.';
+                }
+                showPlacement(null);
+                button.onclick = () => place(selected);
+                button.ondragover = event => {
+                  if (!event.dataTransfer.types.includes(transfers)) return;
+                  event.preventDefault();
+                  event.dataTransfer.dropEffect = 'copy';
+                  button.classList.add('drop-ready');
+                };
+                button.ondragleave = () => button.classList.remove('drop-ready');
+                button.ondrop = event => {
+                  event.preventDefault();
+                  button.classList.remove('drop-ready');
+                  place(event.dataTransfer.getData(transfers));
+                };
+                return {button, showPlacement};
+              });
+              const reset = document.createElement('button');
+              reset.type = 'button';
+              reset.textContent = 'Reset placements';
+              reset.onclick = () => {
+                placements.clear();
+                select(null);
+                targetButtons.forEach(({showPlacement}) => showPlacement(null));
+                notice.textContent = 'Placements cleared.';
+              };
+              fieldset.append(reset);
+              if (!actions) return;
+              const check = document.createElement('button');
+              check.type = 'button';
+              check.textContent = 'Check Answer';
+              check.onclick = () => {
+                // Match Alpha's preview scoring, including incomplete authored solutions.
+                if (targets.some(target => !sources.has(target.CorrectSourceId))) {
+                  notice.textContent = 'Authoring solution is incomplete. Configure all targets on the Solution tab.';
+                  return;
+                }
+                const matches = targets.filter(target => placements.get(target.Id) === target.CorrectSourceId).length;
+                notice.textContent = matches + ' of ' + targets.length + ' targets match the solution. ' +
+                  (matches === targets.length ? 'Correct.' : 'Needs review.');
+              };
+              const candidate = document.createElement('dialog');
+              candidate.className = 'candidate-response';
+              candidate.setAttribute('aria-label', 'Candidate Response');
+              const candidateTitle = document.createElement('h2');
+              candidateTitle.textContent = 'Candidate Response';
+              const footer = document.createElement('footer');
+              const saveResponse = document.createElement('button');
+              saveResponse.type = 'button';
+              saveResponse.textContent = 'Save Response';
+              saveResponse.onclick = () => candidate.close('save');
+              const cancel = document.createElement('button');
+              cancel.type = 'button';
+              cancel.textContent = 'Cancel';
+              cancel.onclick = () => candidate.close('cancel');
+              footer.append(saveResponse, cancel);
+              candidate.append(candidateTitle, footer);
+              actions.after(candidate);
+              const open = document.createElement('button');
+              open.type = 'button';
+              open.textContent = 'Open Interactive';
+              let prior;
+              open.onclick = () => {
+                prior = new Map(placements);
+                candidate.returnValue = '';
+                candidate.insertBefore(fieldset, footer);
+                candidate.showModal();
+              };
+              candidate.onclose = () => {
+                actions.before(fieldset);
+                if (candidate.returnValue !== 'save') {
+                  placements.clear();
+                  for (const [target, source] of prior) placements.set(target, source);
+                  targets.forEach((target, index) =>
+                    targetButtons[index].showPlacement(sources.get(placements.get(target.Id))));
+                }
+                select(null);
+                notice.textContent = placements.size + ' of ' + targets.length + ' targets filled.';
+                open.focus();
+              };
+              actions.append(open, check);
+              return (show = true) => {
+                const summary = (target, id) => {
+                  const source = sources.get(id);
+                  return label(target, 'Target') + ': ' + (source ? label(source, 'Source') : 'Unanswered');
+                };
+                const response = targets.filter(target => placements.has(target.Id))
+                  .map(target => summary(target, placements.get(target.Id)));
+                const correct = targets.filter(target => sources.has(target.CorrectSourceId))
+                  .map(target => summary(target, target.CorrectSourceId));
+                select(null);
+                for (const button of sourceButtons.values()) {
+                  button.draggable = !show;
+                  button.disabled = show;
+                }
+                targets.forEach((target, index) => {
+                  const {button, showPlacement} = targetButtons[index];
+                  const answer = sources.get(target.CorrectSourceId);
+                  if (answer) {
+                    const matches = placements.get(target.Id) === target.CorrectSourceId;
+                    button.classList.toggle('correct', show && matches);
+                    button.classList.toggle('incorrect', show && !matches && placements.has(target.Id));
+                  }
+                  showPlacement(show && answer ? answer : sources.get(placements.get(target.Id)));
+                  button.disabled = show;
+                });
+                reset.disabled = check.disabled = open.disabled = show;
+                return [response, correct];
+              };
+            }
+
             function renderStudentPreview() {
               studentView.replaceChildren(document.getElementById('student-question-template').content.cloneNode(true));
               const title = studentView.querySelector('.exam-title');
@@ -2717,6 +3825,11 @@ internal static class TableEditorPage
               fieldset.hidden = answers.hidden;
               actions.hidden = answers.hidden && !explanation.textContent.trim() && !explanation.children.length;
               const letter = index => String.fromCharCode(65 + index);
+              const hotspot = workspaceMode === 'exam' ? selectedQuestion?.hotspot : null;
+              const selectPlace = workspaceMode === 'exam' ? selectedQuestion?.selectPlace : null;
+              const revealInteractive = hotspot ? renderHotspot(fieldset, hotspot) :
+                selectPlace ? renderSelectPlace(fieldset, selectPlace, actions) : null;
+              if (revealInteractive) actions.hidden = false;
               choices.Choices.forEach((choice, index) => {
                 if (!choice.trim() && !previewChoiceHtml[index]) return;
                 const label = document.createElement('label');
@@ -2735,6 +3848,13 @@ internal static class TableEditorPage
                 fieldset.append(label);
               });
               actions.querySelector('button').onclick = event => {
+                if (selectPlace && !answerPanel.hidden) {
+                  revealInteractive?.(false);
+                  answerPanel.hidden = true;
+                  answerPanel.querySelector('.explanation').replaceChildren();
+                  event.currentTarget.textContent = 'Show Answer';
+                  return;
+                }
                 const picked = [];
                 for (const input of fieldset.querySelectorAll('input')) {
                   const index = Number(input.value);
@@ -2743,14 +3863,15 @@ internal static class TableEditorPage
                   else if (input.checked) input.parentElement.classList.add('incorrect');
                   input.disabled = true;
                 }
-                answerPanel.querySelector('.selected').textContent = picked.join(', ') || 'Unanswered';
-                answerPanel.querySelector('.correct-letters').textContent = choices.Correct.map(letter).join(', ') || 'None';
+                const [response, correct] = revealInteractive ? revealInteractive() : [picked, choices.Correct.map(letter)];
+                answerPanel.querySelector('.selected').textContent = response.join(', ') || 'Unanswered';
+                answerPanel.querySelector('.correct-letters').textContent = correct.join(', ') || (hotspot || selectPlace ? 'No answer key configured' : 'None');
                 const notes = answerPanel.querySelector('.explanation');
                 if (explanation.hasChildNodes()) notes.append(...[...explanation.childNodes].map(node => node.cloneNode(true)));
                 else notes.textContent = 'No explanation was provided.';
                 answerPanel.hidden = false;
-                event.currentTarget.textContent = 'Answer shown';
-                event.currentTarget.disabled = true;
+                event.currentTarget.textContent = selectPlace ? 'Hide Answer' : 'Answer shown';
+                event.currentTarget.disabled = !selectPlace;
                 answerPanel.scrollIntoView({block: 'nearest'});
               };
             }
@@ -2822,7 +3943,12 @@ internal static class TableEditorPage
               });
             }
             editor.focus();
+            document.addEventListener('input', scheduleDraftTitle);
+            document.addEventListener('change', scheduleDraftTitle);
+            new MutationObserver(scheduleDraftTitle).observe(document.body,
+              {subtree: true, childList: true, characterData: true, attributes: true});
             configureAutosave(false, 5);
+            scheduleDraftTitle();
           </script>
         </body>
         </html>
